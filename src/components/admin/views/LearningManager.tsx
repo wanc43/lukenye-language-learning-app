@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, CheckCircle2, CircleAlert, Loader2, Plus, RefreshCw, Save, Pencil, X } from 'lucide-react';
 import { getSupabase } from '../../../lib/supabaseClient';
-import type { LearningCourse, LearningExercise, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
+import type { LearningCourse, LearningCourseReport, LearningExercise, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
 
 type CourseDraft = { title: string; slug: string; description: string; level: LearningLevel };
 const emptyCourse: CourseDraft = { title: '', slug: '', description: '', level: 'beginner' };
@@ -13,6 +13,8 @@ export default function LearningManager({ userRole }: { userRole: string }) {
   const [courses, setCourses] = useState<LearningCourse[]>([]);
   const [lessons, setLessons] = useState<LearningLesson[]>([]);
   const [exercises, setExercises] = useState<LearningExercise[]>([]);
+  const [courseReports, setCourseReports] = useState<LearningCourseReport[]>([]);
+  const [reportsError, setReportsError] = useState('');
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse);
   const [lessonDraft, setLessonDraft] = useState(emptyLesson);
   const [exerciseDraft, setExerciseDraft] = useState(emptyExercise);
@@ -30,10 +32,11 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     const client = getSupabase();
     if (!client) { setError('Supabase is not configured.'); setLoading(false); return; }
     setLoading(true);
-    const [courseResult, lessonResult, exercisesResult] = await Promise.all([
+    const [courseResult, lessonResult, exercisesResult, reportsResult] = await Promise.all([ 
       client.from('learning_courses').select('*').order('created_at', { ascending: false }),
       client.from('learning_lessons').select('*').order('course_id').order('lesson_order'),
-      client.from('learning_exercises').select('id, lesson_id, exercise_order, exercise_type, prompt, options, explanation, points').order('lesson_id').order('exercise_order')
+      client.from('learning_exercises').select('id, lesson_id, exercise_order, exercise_type, prompt, options, explanation, points').order('lesson_id').order('exercise_order'),
+      client.rpc('get_learning_course_reports')
     ]);
     if (courseResult.error) setError(courseResult.error.message);
     else setCourses((courseResult.data || []) as LearningCourse[]);
@@ -41,6 +44,8 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     else setLessons((lessonResult.data || []) as LearningLesson[]);
     if (exercisesResult.error) setError(exercisesResult.error.message);
     else setExercises((exercisesResult.data || []) as LearningExercise[]);
+    if (reportsResult.error) setReportsError('Progress reports are unavailable: ' + reportsResult.error.message);
+    else { setCourseReports((reportsResult.data || []) as LearningCourseReport[]); setReportsError(''); }
     setLoading(false);
   }
 
@@ -343,6 +348,14 @@ export default function LearningManager({ userRole }: { userRole: string }) {
             </form>
           </section>
 
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-slate-900 dark:text-white">Learner progress overview</h2><p className="mt-1 text-xs text-slate-500">Course-level totals only. Individual learner identities and attempts are not shown.</p></div><button type="button" onClick={loadData} disabled={loading} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">Refresh reports</button></div>
+            {reportsError && <p role="alert" className="mt-3 text-sm text-rose-700">{reportsError}</p>}
+            <div className="mt-4 space-y-3">
+              {courseReports.map(report => <div key={report.course_id} className="rounded-xl border border-slate-100 p-4 dark:border-slate-700"><div className="font-semibold text-slate-900 dark:text-white">{report.course_title}</div>{report.privacy_suppressed ? <p className="mt-2 text-sm text-slate-500">Metrics hidden until at least five learners have participated.</p> : <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5"><div><div className="text-lg font-bold text-slate-900 dark:text-white">{report.learners_started ?? 0}</div><div className="text-xs text-slate-500">Learners started</div></div><div><div className="text-lg font-bold text-slate-900 dark:text-white">{report.learners_completed_all ?? 0}</div><div className="text-xs text-slate-500">Completed course</div></div><div><div className="text-lg font-bold text-slate-900 dark:text-white">{report.total_attempts ?? 0}</div><div className="text-xs text-slate-500">Attempts</div></div><div><div className="text-lg font-bold text-slate-900 dark:text-white">{report.average_best_score == null ? '—' : `${report.average_best_score}%`}</div><div className="text-xs text-slate-500">Average best score</div></div><div><div className="text-lg font-bold text-slate-900 dark:text-white">{report.total_xp_awarded ?? 0}</div><div className="text-xs text-slate-500">XP awarded</div></div></div>}</div>)}
+              {courseReports.length === 0 && !reportsError && <p className="text-sm text-slate-500">No published courses are available for reporting yet.</p>}
+            </div>
+          </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
             <h2 className="font-bold text-slate-900 dark:text-white">Existing exercises</h2>
             <div className="mt-3 space-y-2">
