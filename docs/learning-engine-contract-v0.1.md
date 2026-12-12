@@ -68,7 +68,7 @@ The migration:
 - Restricts content management to super_admin, admin, and historian roles.
 - Keeps answer keys inaccessible to ordinary learners.
 - Restricts progress and attempts to the authenticated learner.
-- Exposes only a SECURITY INVOKER RPC wrapper in `public`; its scoring implementation is a SECURITY DEFINER function in the non-exposed `private` schema, with an empty search path and explicit execute grants.
+- Exposes a SECURITY INVOKER RPC wrapper in `public`; its scoring implementation is a SECURITY DEFINER function in the dedicated `bakenye_learning_private` schema, with an empty search path and explicit execute grants. Confirm that `bakenye_learning_private` is not listed in Supabase Dashboard → API → Exposed schemas before deployment.
 
 The SQL has been reviewed statically in this change, including the private-schema scoring implementation, not executed against the connected Supabase project. Do not apply it to production until it has been replayed against a disposable database, policy-tested with anon/member/admin/historian accounts, and reviewed against the live schema.
 
