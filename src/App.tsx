@@ -24,6 +24,7 @@ const Clans = lazy(() => import('./pages/Clans'));
 const Leadership = lazy(() => import('./pages/Leadership'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const Language = lazy(() => import('./pages/Language'));
+const Learn = lazy(() => import('./pages/Learn'));
 const Articles = lazy(() => import('./pages/Articles'));
 const News = lazy(() => import('./pages/News'));
 const Contribute = lazy(() => import('./pages/Contribute'));
@@ -446,6 +447,9 @@ export default function App() {
               <Route path="/leadership" element={<Leadership />} />
               <Route path="/gallery" element={<Gallery />} />
               <Route path="/language" element={<Language />} />
+              <Route path="/learn" element={<Learn />} />
+              <Route path="/learn/:courseSlug" element={<Learn />} />
+              <Route path="/learn/:courseSlug/:lessonSlug" element={<Learn />} />
               <Route path="/articles" element={<Articles />} />
               <Route path="/articles/:id" element={<Articles />} />
               <Route path="/news" element={<News />} />
