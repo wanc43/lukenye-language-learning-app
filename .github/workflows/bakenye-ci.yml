@@ -34,7 +34,9 @@ jobs:
           node-version: 22
           cache: npm
       - name: Apply non-breaking dependency security updates
-        run: npm audit fix --package-lock-only
+        run: |
+          npm audit fix --package-lock-only || true
+          npm audit fix || true
       - name: Install locked dependencies
         run: npm ci
       - name: Dependency vulnerability audit
