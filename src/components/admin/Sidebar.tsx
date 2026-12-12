@@ -64,12 +64,14 @@ export default function Sidebar({
 
   // Filter based on normalized role
   let navItems = allNavItems;
-  if (resolvedRole === 'admin' || resolvedRole === 'community_leader') {
-    // Admins and Community Leaders see everything except roles, settings, system_health
+  if (resolvedRole === 'admin') {
     navItems = allNavItems.filter(item => ['dashboard', 'users', 'content', 'media', 'learning', 'reports', 'activity_logs'].includes(item.id));
-  } else if (resolvedRole === 'reporter' || resolvedRole === 'historian') {
-    // Reporters and Historians see workspace, submissions, media
+  } else if (resolvedRole === 'community_leader') {
+    navItems = allNavItems.filter(item => ['dashboard', 'users', 'content', 'media', 'reports', 'activity_logs'].includes(item.id));
+  } else if (resolvedRole === 'historian') {
     navItems = allNavItems.filter(item => ['dashboard', 'content', 'media', 'learning'].includes(item.id));
+  } else if (resolvedRole === 'reporter') {
+    navItems = allNavItems.filter(item => ['dashboard', 'content', 'media'].includes(item.id));
   } else if (resolvedRole === 'super_admin') {
     navItems = allNavItems;
   } else {
