@@ -49,6 +49,14 @@ begin
     raise exception 'Lesson not found' using errcode = 'P0002';
   end if;
 
+  -- Any content change to a published lesson must take it out of circulation,
+  -- including the creation of a new exercise.
+  if v_lesson_status = 'published' then
+    update public.learning_lessons
+    set status = 'draft', published_at = null, updated_at = now()
+    where id = p_lesson_id;
+  end if;
+
   if p_exercise_id is null then
     select coalesce(max(e.exercise_order), 0) + 1 into v_next_order
     from public.learning_exercises e
@@ -72,12 +80,6 @@ begin
 
     if not found or v_existing_lesson_id <> p_lesson_id then
       raise exception 'Exercise not found in the selected lesson' using errcode = 'P0002';
-    end if;
-
-    if v_lesson_status = 'published' then
-      update public.learning_lessons
-      set status = 'draft', published_at = null, updated_at = now()
-      where id = p_lesson_id;
     end if;
 
     update public.learning_exercises
