@@ -10,16 +10,14 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
-  select auth.uid() is not null
+as 'select auth.uid() is not null
     and exists (
       select 1
       from public.profiles p
       where p.id = auth.uid()
-        and p.status = 'active'
-        and p.role in ('super_admin', 'admin', 'historian')
-    );
-$;
+        and p.status = ''active''
+        and p.role in (''super_admin'', ''admin'', ''historian'')
+    );';
 
 revoke all on function public.is_learning_editor() from public, anon, authenticated;
 grant execute on function public.is_learning_editor() to anon, authenticated;
