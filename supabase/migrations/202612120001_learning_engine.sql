@@ -201,14 +201,18 @@ grant insert, update, delete on public.learning_courses, public.learning_lessons
 grant select on public.learning_progress, public.learning_attempts to authenticated;
 grant select, insert, update, delete on public.learning_answer_keys to authenticated;
 
-create or replace function public.submit_learning_attempt(
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.submit_learning_attempt(
   p_lesson_id uuid,
   p_answers jsonb
 )
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -312,7 +316,27 @@ begin
 end;
 $$;
 
-revoke all on function public.submit_learning_attempt(uuid, jsonb) from public, anon;
+
+
+
+revoke all on function private.submit_learning_attempt(uuid, jsonb) from public, anon, authenticated;
+grant execute on function private.submit_learning_attempt(uuid, jsonb) to authenticated;
+
+-- Expose only an invoker wrapper through the Data API. The privileged implementation
+-- remains in the non-exposed private schema.
+create or replace function public.submit_learning_attempt(
+  p_lesson_id uuid,
+  p_answers jsonb
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.submit_learning_attempt(p_lesson_id, p_answers);
+$$;
+
+revoke all on function public.submit_learning_attempt(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.submit_learning_attempt(uuid, jsonb) to authenticated;
 
 commit;
