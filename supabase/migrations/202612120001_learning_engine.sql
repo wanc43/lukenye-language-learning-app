@@ -189,7 +189,7 @@ grant select on public.learning_courses, public.learning_lessons, public.learnin
 grant insert, update, delete on public.learning_courses, public.learning_lessons, public.learning_exercises
   to authenticated;
 grant select on public.learning_progress, public.learning_attempts to authenticated;
-grant insert, update, delete on public.learning_answer_keys to authenticated;
+grant select, insert, update, delete on public.learning_answer_keys to authenticated;
 
 create or replace function public.submit_learning_attempt(
   p_lesson_id uuid,
