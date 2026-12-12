@@ -27,10 +27,17 @@ const heritageItems = [
     color: 'text-rose-600 bg-rose-500/10' 
   },
   { 
-    name: 'Lukenye Language', 
-    desc: 'Preserve the native dialect with interactive vocabulary and audio.', 
-    path: '/language', 
+    name: 'Lukenye Learning', 
+    desc: 'Follow structured courses and practise the language step by step.', 
+    path: '/learn', 
     icon: BookOpen, 
+    color: 'text-amber-700 bg-amber-500/10' 
+  },
+  { 
+    name: 'Lukenye Dictionary', 
+    desc: 'Explore reviewed vocabulary and available pronunciation recordings.', 
+    path: '/language', 
+    icon: Globe, 
     color: 'text-emerald-600 bg-emerald-500/10' 
   },
   { 
