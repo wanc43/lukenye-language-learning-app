@@ -99,7 +99,12 @@ export default function Language() {
       return;
     }
 
-    const soundUrl = audioUrl || "https://www.soundjay.com/button/button-1.mp3";
+    if (!audioUrl) {
+      showToast("No approved pronunciation recording is available yet.", "error");
+      return;
+    }
+
+    const soundUrl = audioUrl;
     
     if (audioRef.current) {
       audioRef.current.src = soundUrl;
@@ -123,7 +128,7 @@ export default function Language() {
         english: newPhrase.english,
         category: newPhrase.category,
         usage: newPhrase.usage,
-        audio_url: newPhrase.audio_url || 'https://www.soundjay.com/button/button-3.mp3',
+        audio_url: newPhrase.audio_url || '',
         example_sentence: newPhrase.example_sentence,
         status: isAdmin ? 'approved' : 'pending'
       });
@@ -398,14 +403,14 @@ export default function Language() {
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-4xl font-serif font-bold mb-8">Contribute to the Glossary</h2>
           <p className="text-heritage-cream/60 text-lg leading-relaxed mb-12">
-            Are you a fluent Lukenye speaker? Help us build the first complete digital dictionary for the Bakenyi people. Your recorded voice can help future generations learn our tongue correctly.
+            Are you a fluent Lukenye speaker? Help us build the first complete digital dictionary for the Bakenyi people. Carefully reviewed phrases and authentic pronunciation recordings can help future generations learn Lukenye correctly.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-6">
             <button 
               onClick={() => setShowRecordModal(true)}
               className="btn-primary !bg-heritage-sand !text-heritage-brown hover:!bg-white px-10 py-4 uppercase font-black tracking-widest text-xs cursor-pointer"
             >
-              Record Phrases
+              Propose a Phrase
             </button>
             <button 
               onClick={handleOpenReview}
@@ -417,7 +422,7 @@ export default function Language() {
         </div>
       </section>
 
-      {/* Record Phrases Modal */}
+      {/* Propose a Phrase Modal */}
       <AnimatePresence>
         {showRecordModal && (
           <motion.div 
@@ -444,7 +449,7 @@ export default function Language() {
                   <Volume2 className="w-6 h-6 text-heritage-terracotta" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-serif font-bold text-heritage-brown dark:text-stone-100">Record & Propose Phrase</h3>
+                  <h3 className="text-2xl font-serif font-bold text-heritage-brown dark:text-stone-100">Propose a Phrase</h3>
                   <p className="text-xs text-heritage-brown/50 dark:text-stone-400">Submit a Lukenye phrase for verification</p>
                 </div>
               </div>
@@ -510,18 +515,9 @@ export default function Language() {
                   />
                 </div>
 
-                <div className="p-4 bg-heritage-cream/50 dark:bg-stone-850 rounded-2xl border border-dashed border-heritage-brown/20 dark:border-stone-800 text-center">
-                  <p className="text-xs font-bold text-heritage-brown dark:text-stone-200 mb-2 uppercase tracking-widest">Audio Pronunciation</p>
-                  <div className="flex items-center justify-center space-x-3">
-                    <button 
-                      type="button" 
-                      className="p-3 rounded-full bg-heritage-terracotta text-white flex items-center justify-center shadow-md shadow-heritage-terracotta/20 hover:scale-105 transition-transform"
-                      onClick={() => showToast("Simulating high-fidelity micro-recording...", "success")}
-                    >
-                      <Volume2 className="w-5 h-5" />
-                    </button>
-                    <span className="text-[10px] text-heritage-brown/60 dark:text-stone-400 font-bold uppercase">Click to Record Voice Pronunciation</span>
-                  </div>
+                <div className="p-4 bg-heritage-cream/50 dark:bg-stone-850 rounded-2xl border border-dashed border-heritage-brown/20 dark:border-stone-800">
+                  <p className="text-xs font-bold text-heritage-brown dark:text-stone-200 mb-2 uppercase tracking-widest">Pronunciation audio</p>
+                  <p className="text-xs text-heritage-brown/60 dark:text-stone-400 leading-relaxed">Pronunciation recordings are prepared during app development with consenting speakers, then reviewed and added by the content team. Phrase proposals do not include learner voice recordings.</p>
                 </div>
 
                 <button 
