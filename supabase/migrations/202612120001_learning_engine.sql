@@ -184,6 +184,16 @@ create policy "Learners read their own attempts"
   on public.learning_attempts for select
   using (auth.uid() = user_id);
 
+-- Start from an explicit privilege baseline; RLS alone does not grant or revoke SQL privileges.
+revoke all privileges on table
+  public.learning_courses,
+  public.learning_lessons,
+  public.learning_exercises,
+  public.learning_answer_keys,
+  public.learning_progress,
+  public.learning_attempts
+from public, anon, authenticated;
+
 grant select on public.learning_courses, public.learning_lessons, public.learning_exercises
   to anon, authenticated;
 grant insert, update, delete on public.learning_courses, public.learning_lessons, public.learning_exercises
