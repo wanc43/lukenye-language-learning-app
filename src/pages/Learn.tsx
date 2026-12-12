@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CheckCircle2, ChevronRight, CirclePlay, Clock3, Loader2, LockKeyhole, Trophy } from 'lucide-react';
 import {
@@ -262,7 +262,7 @@ function ExerciseCard({ exercise, index, value, disabled, onChange }: { exercise
 function LoadingState({ label }: { label: string }) {
   return <div className="flex min-h-[45vh] flex-col items-center justify-center text-slate-500"><Loader2 className="h-8 w-8 animate-spin text-amber-700" /><p className="mt-3 text-sm">{label}…</p></div>;
 }
-function Notice({ children }: { children: React.ReactNode }) {
+function Notice({ children }: { children: ReactNode }) {
   return <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{children}</div>;
 }
 function PageError({ message }: { message: string }) {
