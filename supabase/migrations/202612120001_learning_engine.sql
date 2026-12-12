@@ -4,20 +4,42 @@
 
 begin;
 
+create schema if not exists bakenye_learning_private;
+revoke all on schema bakenye_learning_private from public, anon, authenticated;
+grant usage on schema bakenye_learning_private to anon, authenticated;
+
+create or replace function bakenye_learning_private.is_learning_editor()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as 'BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN FALSE;
+  END IF;
+
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p.status = ''active''
+      AND p.role IN (''super_admin'', ''admin'', ''historian'')
+  );
+END;';
+
+revoke all on function bakenye_learning_private.is_learning_editor()
+  from public, anon, authenticated;
+grant execute on function bakenye_learning_private.is_learning_editor()
+  to anon, authenticated;
+
 create or replace function public.is_learning_editor()
 returns boolean
 language sql
 stable
 security invoker
 set search_path = ''
-as 'select auth.uid() is not null
-    and exists (
-      select 1
-      from public.profiles p
-      where p.id = auth.uid()
-        and p.status = ''active''
-        and p.role in (''super_admin'', ''admin'', ''historian'')
-    );';
+as 'select bakenye_learning_private.is_learning_editor();';
 
 revoke all on function public.is_learning_editor() from public, anon, authenticated;
 grant execute on function public.is_learning_editor() to anon, authenticated;
@@ -207,7 +229,7 @@ grant select, insert, update, delete on public.learning_answer_keys to authentic
 
 create schema if not exists bakenye_learning_private;
 revoke all on schema bakenye_learning_private from public, anon, authenticated;
-grant usage on schema bakenye_learning_private to authenticated;
+grant usage on schema bakenye_learning_private to anon, authenticated;
 
 create or replace function bakenye_learning_private.submit_learning_attempt(
   p_lesson_id uuid,
