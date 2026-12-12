@@ -255,7 +255,7 @@ function LessonPlayer({ courseSlug, lessonSlug }: { courseSlug: string; lessonSl
   );
 }
 
-function ExerciseCard({ exercise, index, value, disabled, onChange }: { exercise: LearningExercise; index: number; value: unknown; disabled: boolean; onChange: (value: unknown) => void }) {
+function ExerciseCard({ exercise, index, value, disabled, onChange }: { exercise: LearningExercise; index: number; value: unknown; disabled: boolean; onChange: (value: unknown) => void; key?: string }) {
   const options = (Array.isArray(exercise.options) ? exercise.options : []) as Option[];
   return (
     <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
