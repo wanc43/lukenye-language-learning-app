@@ -1,0 +1,91 @@
+# Bakenye learning engine contract (v0.1)
+
+## Scope
+
+This is the first backend foundation for the SoloLearn-inspired Lukenye learning experience. It is additive and does not replace the existing heritage archive, vocabulary dictionary, news, or community modules.
+
+The provisional primary audience is ages 13–25. This is a working product assumption, not a verified demographic finding. The interface should remain accessible to other age groups.
+
+## Content hierarchy
+
+`learning_courses` → `learning_lessons` → `learning_exercises`
+
+- Courses have a language code, level (beginner/intermediate/advanced), publication status, and display order.
+- Lessons belong to one course and have a stable slug, sequence, estimated duration, XP reward, and ordered content blocks.
+- Exercises belong to one lesson and support multiple choice, true/false, translation, and matching.
+- Content is created and published by privileged platform editors (super_admin, admin, historian). Learners cannot publish course material.
+
+## Lesson content block format
+
+The `learning_lessons.content` JSONB value is an ordered array. Supported v0.1 blocks:
+
+```json
+[
+  { "type": "heading", "text": "Greetings" },
+  { "type": "paragraph", "text": "A short explanation authored and verified by the language team." },
+  { "type": "example", "label": "Example", "text": "A verified Lukenye example." },
+  { "type": "vocabulary", "term": "verified term", "translation": "English meaning", "audio_url": null },
+  { "type": "image", "url": "https://...", "alt": "Description of the image" }
+]
+```
+
+The sample is a format illustration only. It is not approved Lukenye teaching content. Do not seed lessons with invented vocabulary or unverified grammar.
+
+## Exercise format
+
+The public exercise row contains:
+- `exercise_type`
+- `prompt`
+- `options` (array of objects such as `{ "id": "a", "label": "..." }`)
+- `explanation`
+- `points`
+
+Correct answers are stored separately in `learning_answer_keys`. There is deliberately no learner SELECT policy for this table. The scoring RPC reads the answer keys server-side.
+
+## Scoring and progress
+
+- Learners submit a JSON object keyed by exercise UUID.
+- `submit_learning_attempt(lesson_id, answers)` evaluates answers server-side.
+- Passing threshold is 70%.
+- A lesson's XP reward is awarded only once, on the first passing attempt.
+- Best score and attempt count are retained per learner and lesson.
+- Learners can read only their own progress and attempt history.
+- Direct client writes to progress and attempts are not granted; the RPC owns these writes.
+
+This is a basic anti-tampering measure, not a complete anti-cheat system. It does not prevent a determined user from inspecting client-visible prompts/options or automating submissions.
+
+## Audio and cultural integrity
+
+Pronunciation audio must be prepared during development from consenting speakers, then reviewed and approved before publication. Learners do not record or publish pronunciation clips in the app. A missing recording must display as unavailable; never substitute generic sound effects.
+
+Language examples, translations, orthography, grammar, and cultural explanations require human verification by competent Bakenyi/Lukenye speakers or designated cultural reviewers. AI-generated material is not authoritative.
+
+## Security boundaries
+
+The migration:
+- Enables RLS on all six learning tables.
+- Makes only published courses, lessons, and exercises public.
+- Restricts content management to super_admin, admin, and historian roles.
+- Keeps answer keys inaccessible to ordinary learners.
+- Restricts progress and attempts to the authenticated learner.
+- Uses a SECURITY DEFINER RPC for scoring and progress updates.
+
+The SQL has been reviewed statically in this change, not executed against the connected Supabase project. Do not apply it to production until it has been replayed against a disposable database, policy-tested with anon/member/admin/historian accounts, and reviewed against the live schema.
+
+## Not included yet
+
+- Learner-facing course/lesson UI.
+- Admin course authoring screens.
+- Offline lesson cache and sync.
+- Placement assessment, streaks, leaderboards, badges, or social learning.
+- Formal cultural-review workflow and audit trail for lesson revisions.
+- Verified seed curriculum.
+
+## Next implementation sequence
+
+1. Replay and test the migration in an isolated Supabase project.
+2. Add admin course and lesson authoring screens.
+3. Add learner course catalogue, lesson player, exercises, and results.
+4. Add progress dashboard.
+5. Add offline caching after online data and scoring flows are stable.
+6. Pilot with verified content and adult reviewers before broad release.
