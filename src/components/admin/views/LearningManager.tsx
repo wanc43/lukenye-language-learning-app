@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, CheckCircle2, ChevronDown, CircleAlert, Loader2, Plus, RefreshCw, Save } from 'lucide-react';
 import { getSupabase } from '../../../lib/supabaseClient';
 import type { LearningCourse, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
@@ -38,7 +38,7 @@ export default function LearningManager({ userRole }: { userRole: string }) {
 
   useEffect(() => { loadData(); }, []);
 
-  const createCourse = async (event: React.FormEvent) => {
+  const createCourse = async (event: FormEvent) => {
     event.preventDefault();
     const client = getSupabase();
     if (!client || !canEdit) return;
@@ -92,10 +92,14 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     try { options = JSON.parse(exerciseDraft.options); correctAnswer = JSON.parse(exerciseDraft.correct_answer); }
     catch { setError('Options and correct answer must both be valid JSON.'); setSaving(false); return; }
     if (!Array.isArray(options)) { setError('Exercise options must be a JSON array.'); setSaving(false); return; }
+    const { count: existingExerciseCount, error: countError } = await client
+      .from('learning_exercises')
+      .select('id', { count: 'exact', head: true })
+      .eq('lesson_id', exerciseDraft.lesson_id);
+    if (countError) { setError(countError.message); setSaving(false); return; }
     const { data: exercise, error: insertError } = await client.from('learning_exercises').insert({
       lesson_id: exerciseDraft.lesson_id,
-      exercise_order: lessons.find(item => item.id === exerciseDraft.lesson_id)?.id
-        ? 1 + 0 : 1,
+      exercise_order: (existingExerciseCount || 0) + 1,
       exercise_type: exerciseDraft.exercise_type,
       prompt: exerciseDraft.prompt.trim(),
       options,
@@ -199,7 +203,7 @@ export default function LearningManager({ userRole }: { userRole: string }) {
           <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
             <h2 className="font-bold text-slate-900 dark:text-white">Publication status</h2>
             <div className="mt-4 space-y-3">
-              {courses.map(course => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700"><div><p className="font-semibold text-slate-900 dark:text-white">{course.title}</p><p className="text-xs text-slate-500">{course.level} · {course.status} · {lessons.filter(lesson => lesson.course_id === course.id).length} lessons</p></div><button disabled={saving || (course.status !== 'published' && !lessons.some(lesson => lesson.course_id === course.id && lesson.status === 'published'))} onClick={() => toggleCoursePublication(course)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">{course.status === 'published' ? 'Unpublish course' : 'Publish course'}</button></div>)}
+              {courses.map(course => <div key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700"><div><p className="font-semibold text-slate-900 dark:text-white">{course.title}</p><p className="text-xs text-slate-500">{course.level} · {course.status} · {lessons.filter(lesson => lesson.course_id === course.id).length} lessons</p></div><button disabled={saving || (course.status !== 'published' && !lessons.some(lesson => lesson.course_id === course.id))} onClick={() => toggleCoursePublication(course)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">{course.status === 'published' ? 'Unpublish course' : 'Publish course'}</button></div>)}
               {lessons.map(lesson => <div key={lesson.id} className="ml-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700"><div><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{lesson.title}</p><p className="text-xs text-slate-500">Lesson · {lesson.status} · {lessons.filter(item => item.course_id === lesson.course_id).findIndex(item => item.id === lesson.id) + 1}</p></div><button disabled={saving || !courses.some(course => course.id === lesson.course_id && course.status === 'published')} onClick={() => toggleLessonPublication(lesson)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200">{lesson.status === 'published' ? 'Unpublish lesson' : 'Publish lesson'}</button></div>)}
             </div>
           </section>
