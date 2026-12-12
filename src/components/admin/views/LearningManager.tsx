@@ -148,31 +148,23 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     try { options = JSON.parse(exerciseDraft.options); correctAnswer = JSON.parse(exerciseDraft.correct_answer); }
     catch { setError('Options and correct answer must both be valid JSON.'); setSaving(false); return; }
     if (!Array.isArray(options)) { setError('Exercise options must be a JSON array.'); setSaving(false); return; }
-    const { count: existingExerciseCount, error: countError } = await client
-      .from('learning_exercises').select('id', { count: 'exact', head: true }).eq('lesson_id', exerciseDraft.lesson_id);
-    if (countError) { setError(countError.message); setSaving(false); return; }
-    const { data: exercise, error: insertError } = await client.from('learning_exercises').insert({
-      lesson_id: exerciseDraft.lesson_id,
-      exercise_order: (existingExerciseCount || 0) + 1,
-      exercise_type: exerciseDraft.exercise_type,
-      prompt: exerciseDraft.prompt.trim(),
-      options,
-      explanation: exerciseDraft.explanation.trim(),
-      points: Number(exerciseDraft.points)
-    }).select('id').single();
-    if (insertError || !exercise) {
-      setError(insertError?.message || 'Could not create exercise.');
-      setSaving(false); return;
-    }
-    const { error: keyError } = await client.from('learning_answer_keys').insert({
-      exercise_id: exercise.id, correct_answer: correctAnswer
+
+    const { error: saveError } = await client.rpc('save_learning_exercise', {
+      p_exercise_id: null,
+      p_lesson_id: exerciseDraft.lesson_id,
+      p_exercise_type: exerciseDraft.exercise_type,
+      p_prompt: exerciseDraft.prompt.trim(),
+      p_options: options,
+      p_explanation: exerciseDraft.explanation.trim(),
+      p_points: Number(exerciseDraft.points),
+      p_correct_answer: correctAnswer
     });
-    if (keyError) {
-      await client.from('learning_exercises').delete().eq('id', exercise.id);
-      setError('Answer key could not be saved; the incomplete exercise was rolled back. ' + keyError.message);
-    } else {
-      setExerciseDraft({ ...emptyExercise, lesson_id: exerciseDraft.lesson_id });
-      setMessage('Exercise and private answer key saved.');
+    if (saveError) setError('Exercise and answer key were not saved: ' + saveError.message);
+    else {
+      const selectedLesson = exerciseDraft.lesson_id;
+      setExerciseDraft({ ...emptyExercise, lesson_id: selectedLesson });
+      setMessage('Exercise and private answer key saved together.');
+      await loadData();
     }
     setSaving(false);
   };
@@ -225,38 +217,25 @@ export default function LearningManager({ userRole }: { userRole: string }) {
       setSaving(false); return;
     }
     const selectedExercise = exercises.find(item => item.id === editingExerciseId);
-    const parentLesson = selectedExercise && lessons.find(item => item.id === selectedExercise.lesson_id);
-    if (!selectedExercise || !parentLesson) {
+    if (!selectedExercise || selectedExercise.lesson_id !== exerciseDraft.lesson_id) {
       setError('The exercise or its lesson could not be found. Refresh and try again.');
       setSaving(false); return;
     }
-    if (parentLesson.status === 'published') {
-      const { error: draftError } = await client.from('learning_lessons')
-        .update({ status: 'draft', published_at: null }).eq('id', parentLesson.id);
-      if (draftError) {
-        setError('Could not return the lesson to draft; exercise was not changed. ' + draftError.message);
-        setSaving(false); return;
-      }
-    }
-    const { error: exerciseError } = await client.from('learning_exercises').update({
-      exercise_type: exerciseDraft.exercise_type,
-      prompt: exerciseDraft.prompt.trim(),
-      options,
-      explanation: exerciseDraft.explanation.trim(),
-      points: Number(exerciseDraft.points)
-    }).eq('id', editingExerciseId);
-    if (exerciseError) {
-      setError(exerciseError.message); setSaving(false); return;
-    }
-    const { error: keyError } = await client.from('learning_answer_keys').upsert({
-      exercise_id: editingExerciseId,
-      correct_answer: correctAnswer,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'exercise_id' });
-    if (keyError) {
-      setError('Exercise fields saved, but answer-key update failed. The lesson remains a draft; repair the answer key before republishing: ' + keyError.message);
+
+    const { error: saveError } = await client.rpc('save_learning_exercise', {
+      p_exercise_id: editingExerciseId,
+      p_lesson_id: exerciseDraft.lesson_id,
+      p_exercise_type: exerciseDraft.exercise_type,
+      p_prompt: exerciseDraft.prompt.trim(),
+      p_options: options,
+      p_explanation: exerciseDraft.explanation.trim(),
+      p_points: Number(exerciseDraft.points),
+      p_correct_answer: correctAnswer
+    });
+    if (saveError) {
+      setError('Exercise and answer key were not changed: ' + saveError.message);
     } else {
-      setMessage('Exercise and private answer key updated. The lesson is a draft and requires review before republishing.');
+      setMessage('Exercise and private answer key updated atomically. The lesson requires review before republishing.');
       cancelExerciseEdit();
       await loadData();
     }
