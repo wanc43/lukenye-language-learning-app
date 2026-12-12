@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, CheckCircle2, CircleAlert, Loader2, Plus, RefreshCw, Save, Pencil, X } from 'lucide-react';
 import { getSupabase } from '../../../lib/supabaseClient';
-import type { LearningCourse, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
+import type { LearningCourse, LearningExercise, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
 
 type CourseDraft = { title: string; slug: string; description: string; level: LearningLevel };
 const emptyCourse: CourseDraft = { title: '', slug: '', description: '', level: 'beginner' };
@@ -12,11 +12,13 @@ const emptyExercise = { lesson_id: '', exercise_type: 'multiple_choice' as Learn
 export default function LearningManager({ userRole }: { userRole: string }) {
   const [courses, setCourses] = useState<LearningCourse[]>([]);
   const [lessons, setLessons] = useState<LearningLesson[]>([]);
+  const [exercises, setExercises] = useState<LearningExercise[]>([]);
   const [courseDraft, setCourseDraft] = useState<CourseDraft>(emptyCourse);
   const [lessonDraft, setLessonDraft] = useState(emptyLesson);
   const [exerciseDraft, setExerciseDraft] = useState(emptyExercise);
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -28,14 +30,17 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     const client = getSupabase();
     if (!client) { setError('Supabase is not configured.'); setLoading(false); return; }
     setLoading(true);
-    const [courseResult, lessonResult] = await Promise.all([
+    const [courseResult, lessonResult, exercisesResult] = await Promise.all([
       client.from('learning_courses').select('*').order('created_at', { ascending: false }),
-      client.from('learning_lessons').select('*').order('course_id').order('lesson_order')
+      client.from('learning_lessons').select('*').order('course_id').order('lesson_order'),
+      client.from('learning_exercises').select('id, lesson_id, exercise_order, exercise_type, prompt, options, explanation, points').order('lesson_id').order('exercise_order')
     ]);
     if (courseResult.error) setError(courseResult.error.message);
     else setCourses((courseResult.data || []) as LearningCourse[]);
     if (lessonResult.error) setError(lessonResult.error.message);
     else setLessons((lessonResult.data || []) as LearningLesson[]);
+    if (exercisesResult.error) setError(exercisesResult.error.message);
+    else setExercises((exercisesResult.data || []) as LearningExercise[]);
     setLoading(false);
   }
 
@@ -167,6 +172,78 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     setSaving(false);
   };
 
+
+  const editExercise = async (exercise: LearningExercise) => {
+    const client = getSupabase();
+    if (!client) return;
+    setSaving(true); setError(''); setMessage('');
+    const { data: key, error: keyError } = await client.from('learning_answer_keys')
+      .select('correct_answer').eq('exercise_id', exercise.id).maybeSingle();
+    if (keyError || !key) {
+      setError(keyError?.message || 'Answer key unavailable; exercise cannot be safely edited.');
+      setSaving(false); return;
+    }
+    setEditingExerciseId(exercise.id);
+    setExerciseDraft({
+      lesson_id: exercise.lesson_id,
+      exercise_type: exercise.exercise_type,
+      prompt: exercise.prompt,
+      options: JSON.stringify(exercise.options, null, 2),
+      explanation: exercise.explanation,
+      points: String(exercise.points),
+      correct_answer: JSON.stringify(key.correct_answer, null, 2)
+    });
+    setSaving(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelExerciseEdit = () => {
+    setEditingExerciseId(null);
+    setExerciseDraft(emptyExercise);
+  };
+
+  const updateExercise = async (event: FormEvent) => {
+    event.preventDefault();
+    const client = getSupabase();
+    if (!client || !editingExerciseId || !canEdit) return;
+    setSaving(true); setError(''); setMessage('');
+    let options: unknown, correctAnswer: unknown;
+    try {
+      options = JSON.parse(exerciseDraft.options);
+      correctAnswer = JSON.parse(exerciseDraft.correct_answer);
+    } catch {
+      setError('Options and correct answer must both be valid JSON.');
+      setSaving(false); return;
+    }
+    if (!Array.isArray(options)) {
+      setError('Exercise options must be a JSON array.');
+      setSaving(false); return;
+    }
+    const { error: exerciseError } = await client.from('learning_exercises').update({
+      exercise_type: exerciseDraft.exercise_type,
+      prompt: exerciseDraft.prompt.trim(),
+      options,
+      explanation: exerciseDraft.explanation.trim(),
+      points: Number(exerciseDraft.points)
+    }).eq('id', editingExerciseId);
+    if (exerciseError) {
+      setError(exerciseError.message); setSaving(false); return;
+    }
+    const { error: keyError } = await client.from('learning_answer_keys').upsert({
+      exercise_id: editingExerciseId,
+      correct_answer: correctAnswer,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'exercise_id' });
+    if (keyError) {
+      setError('Exercise fields saved, but answer-key update failed. Verify the answer key before publishing: ' + keyError.message);
+    } else {
+      setMessage('Exercise and private answer key updated.');
+      cancelExerciseEdit();
+      await loadData();
+    }
+    setSaving(false);
+  };
+
   const toggleCoursePublication = async (course: LearningCourse) => {
     const client = getSupabase();
     if (!client || !canEdit) return;
@@ -239,8 +316,8 @@ export default function LearningManager({ userRole }: { userRole: string }) {
             </form>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
-            <h2 className="font-bold text-slate-900 dark:text-white">Add exercise and answer key</h2>
-            <form onSubmit={createExercise} className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="flex items-center justify-between gap-3"><h2 className="font-bold text-slate-900 dark:text-white">{editingExerciseId ? 'Edit exercise and answer key' : 'Add exercise and answer key'}</h2>{editingExerciseId && <button type="button" onClick={cancelExerciseEdit} className="text-xs font-semibold text-slate-500">Cancel edit</button>}</div>
+            <form onSubmit={editingExerciseId ? updateExercise : createExercise} className="mt-4 grid gap-3 md:grid-cols-2">
               <select required value={exerciseDraft.lesson_id} onChange={e => setExerciseDraft({ ...exerciseDraft, lesson_id: e.target.value })} className={fieldClass}><option value="">Choose lesson</option>{lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select>
               <select value={exerciseDraft.exercise_type} onChange={e => setExerciseDraft({ ...exerciseDraft, exercise_type: e.target.value as LearningExerciseType })} className={fieldClass}><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="translation">Translation</option><option value="matching">Matching</option></select>
               <input required value={exerciseDraft.prompt} onChange={e => setExerciseDraft({ ...exerciseDraft, prompt: e.target.value })} placeholder="Question prompt" className={fieldClass + ' md:col-span-2'} />
@@ -248,8 +325,21 @@ export default function LearningManager({ userRole }: { userRole: string }) {
               <textarea required rows={3} value={exerciseDraft.correct_answer} onChange={e => setExerciseDraft({ ...exerciseDraft, correct_answer: e.target.value })} placeholder="Correct answer JSON (kept private)" className={fieldClass + ' font-mono text-xs'} />
               <input value={exerciseDraft.explanation} onChange={e => setExerciseDraft({ ...exerciseDraft, explanation: e.target.value })} placeholder="Explanation shown after submission" className={fieldClass} />
               <input type="number" min="1" max="100" value={exerciseDraft.points} onChange={e => setExerciseDraft({ ...exerciseDraft, points: e.target.value })} aria-label="Points" className={fieldClass} />
-              <button disabled={saving || !lessons.length} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" /> Save exercise</button>
+              <button disabled={saving || !lessons.length} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" /> {editingExerciseId ? "Save exercise changes" : "Save exercise"}</button>
             </form>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="font-bold text-slate-900 dark:text-white">Existing exercises</h2>
+            <div className="mt-3 space-y-2">
+              {lessons.map(lesson => <div key={lesson.id} className="rounded-xl border border-slate-100 p-3 dark:border-slate-700">
+                <p className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">{lesson.title}</p>
+                {exercises.filter(item => item.lesson_id === lesson.id).map((exercise, index) => <div key={exercise.id} className="flex items-center justify-between gap-2 border-t border-slate-100 py-2 dark:border-slate-700">
+                  <div><p className="text-sm">{index + 1}. {exercise.prompt}</p><p className="text-xs text-slate-500">{exercise.exercise_type} · {exercise.points} point(s)</p></div>
+                  <button type="button" disabled={saving} onClick={() => editExercise(exercise)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold disabled:opacity-50 dark:border-slate-600">Edit</button>
+                </div>)}
+              </div>)}
+            </div>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
             <h2 className="font-bold text-slate-900 dark:text-white">Publication status and curriculum editing</h2>
