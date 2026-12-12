@@ -74,3 +74,15 @@ export interface LearningAttemptResult {
   passed: boolean;
   xp_awarded: number;
 }
+
+
+export interface LearningCourseReport {
+  course_id: string;
+  course_title: string;
+  learners_started: number | null;
+  learners_completed_all: number | null;
+  total_attempts: number | null;
+  average_best_score: number | null;
+  total_xp_awarded: number | null;
+  privacy_suppressed: boolean;
+}
