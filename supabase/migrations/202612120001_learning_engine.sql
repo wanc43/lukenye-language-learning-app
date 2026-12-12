@@ -201,11 +201,11 @@ grant insert, update, delete on public.learning_courses, public.learning_lessons
 grant select on public.learning_progress, public.learning_attempts to authenticated;
 grant select, insert, update, delete on public.learning_answer_keys to authenticated;
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated;
+create schema if not exists bakenye_learning_private;
+revoke all on schema bakenye_learning_private from public, anon, authenticated;
+grant usage on schema bakenye_learning_private to authenticated;
 
-create or replace function private.submit_learning_attempt(
+create or replace function bakenye_learning_private.submit_learning_attempt(
   p_lesson_id uuid,
   p_answers jsonb
 )
@@ -319,8 +319,8 @@ $$;
 
 
 
-revoke all on function private.submit_learning_attempt(uuid, jsonb) from public, anon, authenticated;
-grant execute on function private.submit_learning_attempt(uuid, jsonb) to authenticated;
+revoke all on function bakenye_learning_private.submit_learning_attempt(uuid, jsonb) from public, anon, authenticated;
+grant execute on function bakenye_learning_private.submit_learning_attempt(uuid, jsonb) to authenticated;
 
 -- Expose only an invoker wrapper through the Data API. The privileged implementation
 -- remains in the non-exposed private schema.
@@ -333,7 +333,7 @@ language sql
 security invoker
 set search_path = ''
 as $$
-  select private.submit_learning_attempt(p_lesson_id, p_answers);
+  select bakenye_learning_private.submit_learning_attempt(p_lesson_id, p_answers);
 $$;
 
 revoke all on function public.submit_learning_attempt(uuid, jsonb) from public, anon, authenticated;
