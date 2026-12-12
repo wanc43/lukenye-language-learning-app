@@ -83,7 +83,7 @@ Implemented in the current learning feature branch:
 
 Not yet implemented or verified:
 - Editing answer keys and exercise content is currently a two-step client update rather than a single database transaction; the lesson is returned to draft first to prevent partially edited content from remaining public. A dedicated atomic editor RPC is still recommended.
-- A consolidated learner progress/reporting dashboard for administrators.
+- A consolidated learner progress/reporting dashboard for administrators. Course-level reports are returned through a private-schema aggregate RPC; learner identifiers and individual attempts are never included, and all metrics are suppressed until a course has at least five participating learners.
 - Formal cultural-review workflow and audit trail for lesson revisions.
 - Offline lesson caching and conflict-safe sync.
 - Placement assessment, streaks, leaderboards, badges, and social learning.
