@@ -8,15 +8,15 @@ create or replace function public.is_learning_editor()
 returns boolean
 language sql
 stable
-security definer
-set search_path = public
-as $$
+security invoker
+set search_path = ''
+as $
   select auth.uid() is not null
-    and (
-      public.is_super_admin()
-      or public.get_user_role(auth.uid()) in ('admin', 'historian')
-    );
-$$;
+    and public.get_user_role(auth.uid()) in ('super_admin', 'admin', 'historian');
+$;
+
+revoke all on function public.is_learning_editor() from public, anon, authenticated;
+grant execute on function public.is_learning_editor() to anon, authenticated;
 
 create table if not exists public.learning_courses (
   id uuid primary key default gen_random_uuid(),
