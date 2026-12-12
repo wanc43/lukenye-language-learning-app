@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CheckCircle2, ChevronRight, CirclePlay, Clock3, Loader2, LockKeyhole, Trophy } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, ChevronRight, Clock3, Loader2, LockKeyhole, Trophy } from 'lucide-react';
 import {
   getMyLearningProgress,
   getPublishedCourses,
