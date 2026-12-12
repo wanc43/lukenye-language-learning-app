@@ -39,6 +39,7 @@ const DashboardView = lazy(() => import('./components/admin/views/DashboardView'
 const UsersView = lazy(() => import('./components/admin/views/UsersView'));
 const RolesView = lazy(() => import('./components/admin/views/RolesView'));
 const ContentView = lazy(() => import('./components/admin/views/ContentView'));
+const LearningManager = lazy(() => import('./components/admin/views/LearningManager'));
 const MediaView = lazy(() => import('./components/admin/views/MediaView'));
 const ReportsView = lazy(() => import('./components/admin/views/ReportsView'));
 const ActivityLogsView = lazy(() => import('./components/admin/views/ActivityLogsView'));
@@ -221,10 +222,16 @@ function DashboardApp({ user, userRole, onLogout }: { user: any; userRole: any; 
     if (role === 'super_admin') {
       return ['dashboard', 'users', 'roles', 'content', 'media', 'reports', 'activity_logs', 'settings', 'system_health'];
     }
-    if (role === 'admin' || role === 'community_leader') {
+    if (role === 'admin') {
+      return ['dashboard', 'users', 'content', 'media', 'learning', 'reports', 'activity_logs'];
+    }
+    if (role === 'community_leader') {
       return ['dashboard', 'users', 'content', 'media', 'reports', 'activity_logs'];
     }
-    if (role === 'reporter' || role === 'historian') {
+    if (role === 'historian') {
+      return ['dashboard', 'content', 'media', 'learning'];
+    }
+    if (role === 'reporter') {
       return ['dashboard', 'content', 'media'];
     }
     return ['dashboard'];
@@ -265,6 +272,8 @@ function DashboardApp({ user, userRole, onLogout }: { user: any; userRole: any; 
         return <ContentView userRole={resolvedRole} />;
       case 'media':
         return <MediaView />;
+      case 'learning':
+        return <LearningManager userRole={resolvedRole} />;
       case 'reports':
         return <ReportsView />;
       case 'activity_logs':
