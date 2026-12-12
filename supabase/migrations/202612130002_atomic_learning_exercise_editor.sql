@@ -33,6 +33,7 @@ begin
      or p_options is null
      or jsonb_typeof(p_options) <> 'array'
      or p_correct_answer is null
+     or jsonb_typeof(p_correct_answer) = 'null'
      or p_points is null
      or p_points < 1
      or p_points > 100 then
