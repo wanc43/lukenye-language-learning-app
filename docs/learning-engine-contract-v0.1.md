@@ -76,12 +76,13 @@ The SQL has been reviewed statically in this change, including the private-schem
 
 Implemented in the current learning feature branch:
 - Learner-facing course catalogue, course outline, lesson player, exercises, results, and basic progress display.
-- Admin curriculum screens to create courses, lessons, exercises, answer keys, and publish/unpublish reviewed material.
+- Admin curriculum screens to create and edit courses, lessons, exercises, and answer keys, and publish/unpublish reviewed material.
+- Editing an exercise in a published lesson first returns that lesson to draft; the changed prompt and answer key cannot remain live without review and republishing.
 - Role-gated learning management navigation.
 - Server-side scoring and learner progress persistence.
 
 Not yet implemented or verified:
-- Editing existing course, lesson, and exercise content after creation.
+- Editing answer keys and exercise content is currently a two-step client update rather than a single database transaction; the lesson is returned to draft first to prevent partially edited content from remaining public. A dedicated atomic editor RPC is still recommended.
 - A consolidated learner progress/reporting dashboard for administrators.
 - Formal cultural-review workflow and audit trail for lesson revisions.
 - Offline lesson caching and conflict-safe sync.
