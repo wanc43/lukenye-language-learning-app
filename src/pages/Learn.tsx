@@ -84,7 +84,7 @@ function CourseCatalog() {
               <h2 className="mt-4 text-2xl font-extrabold text-slate-900">{course.title}</h2>
               <p className="mt-2 min-h-12 text-sm leading-6 text-slate-600">{course.description}</p>
               <div className="mt-6 flex items-center justify-between">
-                <span className="text-xs text-slate-500">{progress.filter(item => completed.has(item.lesson_id)).length} lessons completed overall</span>
+                <span className="text-xs text-slate-500">Structured language course</span>
                 <Link to={`/learn/${course.slug}`} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-700">Open course <ChevronRight className="h-4 w-4" /></Link>
               </div>
             </div>
@@ -120,8 +120,9 @@ function CourseDetail({ slug }: { slug: string }) {
 
   if (loading) return <LoadingState label="Opening course" />;
   if (error || !course) return <PageError message={error || 'Course not found.'} />;
-  const completed = new Set(progress.filter(item => item.completed_at).map(item => item.lesson_id));
-  const totalXp = progress.reduce((sum, item) => sum + item.xp_earned, 0);
+  const courseLessonIds = new Set(course.lessons.map(lesson => lesson.id));
+  const completed = new Set(progress.filter(item => item.completed_at && courseLessonIds.has(item.lesson_id)).map(item => item.lesson_id));
+  const totalXp = progress.filter(item => courseLessonIds.has(item.lesson_id)).reduce((sum, item) => sum + item.xp_earned, 0);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
