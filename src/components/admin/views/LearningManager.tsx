@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, CheckCircle2, ChevronDown, CircleAlert, Loader2, Plus, RefreshCw, Save } from 'lucide-react';
+import { BookOpen, CheckCircle2, CircleAlert, Loader2, Plus, RefreshCw, Save } from 'lucide-react';
 import { getSupabase } from '../../../lib/supabaseClient';
 import type { LearningCourse, LearningExerciseType, LearningLesson, LearningLevel } from '../../../types/learning';
 
