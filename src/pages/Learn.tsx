@@ -192,8 +192,21 @@ function LessonPlayer({ courseSlug, lessonSlug }: { courseSlug: string; lessonSl
       return;
     }
     setError('');
+    const submissionAnswers: Record<string, unknown> = { ...answers };
+    try {
+      for (const exercise of exercises) {
+        if (exercise.exercise_type === 'matching') {
+          const raw = submissionAnswers[exercise.id];
+          if (typeof raw !== 'string') throw new Error('Enter matching pairs as valid JSON.');
+          submissionAnswers[exercise.id] = JSON.parse(raw);
+        }
+      }
+    } catch {
+      setError('Matching answers must be valid JSON objects.');
+      return;
+    }
     setSubmitting(true);
-    const response = await submitLearningAttempt(lesson.id, answers);
+    const response = await submitLearningAttempt(lesson.id, submissionAnswers);
     setSubmitting(false);
     if (response.error || !response.data) setError(response.error?.message || 'Your answers could not be submitted.');
     else setResult(response.data);
