@@ -68,9 +68,9 @@ The migration:
 - Restricts content management to super_admin, admin, and historian roles.
 - Keeps answer keys inaccessible to ordinary learners.
 - Restricts progress and attempts to the authenticated learner.
-- Uses a SECURITY DEFINER RPC for scoring and progress updates.
+- Exposes only a SECURITY INVOKER RPC wrapper in `public`; its scoring implementation is a SECURITY DEFINER function in the non-exposed `private` schema, with an empty search path and explicit execute grants.
 
-The SQL has been reviewed statically in this change, not executed against the connected Supabase project. Do not apply it to production until it has been replayed against a disposable database, policy-tested with anon/member/admin/historian accounts, and reviewed against the live schema.
+The SQL has been reviewed statically in this change, including the private-schema scoring implementation, not executed against the connected Supabase project. Do not apply it to production until it has been replayed against a disposable database, policy-tested with anon/member/admin/historian accounts, and reviewed against the live schema.
 
 ## Not included yet
 
