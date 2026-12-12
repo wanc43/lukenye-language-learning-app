@@ -141,8 +141,18 @@ export default function LearningManager({ userRole }: { userRole: string }) {
   const toggleLessonPublication = async (lesson: LearningLesson) => {
     const client = getSupabase();
     if (!client || !canEdit) return;
-    setSaving(true); setError(''); setMessage('');
     const nextStatus = lesson.status === 'published' ? 'draft' : 'published';
+    if (nextStatus === 'published') {
+      const { count, error: countError } = await client
+        .from('learning_exercises')
+        .select('id', { count: 'exact', head: true })
+        .eq('lesson_id', lesson.id);
+      if (countError || !count || lesson.content.length === 0) {
+        setError(countError?.message || 'Add lesson content and at least one exercise before publishing.');
+        return;
+      }
+    }
+    setSaving(true); setError(''); setMessage('');
     const { error: updateError } = await client.from('learning_lessons').update({
       status: nextStatus,
       published_at: nextStatus === 'published' ? new Date().toISOString() : null
