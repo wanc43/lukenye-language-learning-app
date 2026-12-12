@@ -21,6 +21,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  database-security:
+    name: Learning migrations and RLS security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bakenye_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bakenye_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bakenye_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Bootstrap isolated Supabase Auth and profile contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/learning_bootstrap.sql
+      - name: Apply learning migrations in timestamp order
+        run: |
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Test RLS, editor authorization, scoring, XP, and report privacy
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/learning_engine_security.sql
+
   validate:
     name: TypeScript and production build
     runs-on: ubuntu-latest
