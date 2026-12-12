@@ -219,6 +219,20 @@ export default function LearningManager({ userRole }: { userRole: string }) {
       setError('Exercise options must be a JSON array.');
       setSaving(false); return;
     }
+    const selectedExercise = exercises.find(item => item.id === editingExerciseId);
+    const parentLesson = selectedExercise && lessons.find(item => item.id === selectedExercise.lesson_id);
+    if (!selectedExercise || !parentLesson) {
+      setError('The exercise or its lesson could not be found. Refresh and try again.');
+      setSaving(false); return;
+    }
+    if (parentLesson.status === 'published') {
+      const { error: draftError } = await client.from('learning_lessons')
+        .update({ status: 'draft', published_at: null }).eq('id', parentLesson.id);
+      if (draftError) {
+        setError('Could not return the lesson to draft; exercise was not changed. ' + draftError.message);
+        setSaving(false); return;
+      }
+    }
     const { error: exerciseError } = await client.from('learning_exercises').update({
       exercise_type: exerciseDraft.exercise_type,
       prompt: exerciseDraft.prompt.trim(),
@@ -235,9 +249,9 @@ export default function LearningManager({ userRole }: { userRole: string }) {
       updated_at: new Date().toISOString()
     }, { onConflict: 'exercise_id' });
     if (keyError) {
-      setError('Exercise fields saved, but answer-key update failed. Verify the answer key before publishing: ' + keyError.message);
+      setError('Exercise fields saved, but answer-key update failed. The lesson remains a draft; repair the answer key before republishing: ' + keyError.message);
     } else {
-      setMessage('Exercise and private answer key updated.');
+      setMessage('Exercise and private answer key updated. The lesson is a draft and requires review before republishing.');
       cancelExerciseEdit();
       await loadData();
     }
