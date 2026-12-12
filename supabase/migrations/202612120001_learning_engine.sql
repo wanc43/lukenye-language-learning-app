@@ -245,10 +245,14 @@ begin
   for v_exercise in
     select e.id, e.points, k.correct_answer
     from public.learning_exercises e
-    join public.learning_answer_keys k on k.exercise_id = e.id
+    left join public.learning_answer_keys k on k.exercise_id = e.id
     where e.lesson_id = p_lesson_id
     order by e.exercise_order
   loop
+    if v_exercise.correct_answer is null then
+      raise exception 'Lesson exercise is missing its answer key';
+    end if;
+
     v_question_count := v_question_count + 1;
     v_total_points := v_total_points + v_exercise.points;
     v_answer := p_answers -> (v_exercise.id::text);
