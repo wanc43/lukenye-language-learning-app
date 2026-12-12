@@ -82,7 +82,7 @@ Implemented in the current learning feature branch:
 - Server-side scoring and learner progress persistence.
 
 Not yet implemented or verified:
-- Exercise content and its private answer key are now created or updated through one editor-only RPC transaction. Editing a published lesson returns it to draft within that same transaction.
+- Exercise content and its private answer key are now created or updated through one editor-only RPC transaction. Adding or editing an exercise in a published lesson returns the lesson to draft within that same transaction.
 - A consolidated learner progress/reporting dashboard for administrators. Course-level reports are returned through a private-schema aggregate RPC; learner identifiers and individual attempts are never included, and all metrics are suppressed until a course has at least five participating learners.
 - Formal cultural-review workflow and audit trail for lesson revisions.
 - Offline lesson caching and conflict-safe sync.
