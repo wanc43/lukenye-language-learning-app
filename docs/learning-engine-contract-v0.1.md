@@ -4,7 +4,7 @@
 
 This is the first backend foundation for the SoloLearn-inspired Lukenye learning experience. It is additive and does not replace the existing heritage archive, vocabulary dictionary, news, or community modules.
 
-The provisional primary audience is ages 13–25. This is a working product assumption, not a verified demographic finding. The interface should remain accessible to other age groups.
+The confirmed primary target audience is ages 13–35. The product should remain usable by learners outside this range where appropriate. Experiences for users aged 13–17 must apply age-appropriate privacy, safeguarding, and community-interaction controls; do not assume those controls are complete until separately reviewed and tested.
 
 ## Content hierarchy
 
@@ -72,20 +72,32 @@ The migration:
 
 The SQL has been reviewed statically in this change, including the private-schema scoring implementation, not executed against the connected Supabase project. Do not apply it to production until it has been replayed against a disposable database, policy-tested with anon/member/admin/historian accounts, and reviewed against the live schema.
 
-## Not included yet
+## Current implementation boundary
 
-- Learner-facing course/lesson UI.
-- Admin course authoring screens.
-- Offline lesson cache and sync.
-- Placement assessment, streaks, leaderboards, badges, or social learning.
+Implemented in the current learning feature branch:
+- Learner-facing course catalogue, course outline, lesson player, exercises, results, and basic progress display.
+- Admin curriculum screens to create courses, lessons, exercises, answer keys, and publish/unpublish reviewed material.
+- Role-gated learning management navigation.
+- Server-side scoring and learner progress persistence.
+
+Not yet implemented or verified:
+- Editing existing course, lesson, and exercise content after creation.
+- A consolidated learner progress/reporting dashboard for administrators.
 - Formal cultural-review workflow and audit trail for lesson revisions.
+- Offline lesson caching and conflict-safe sync.
+- Placement assessment, streaks, leaderboards, badges, and social learning.
 - Verified seed curriculum.
+- Disposable-database migration replay, RLS/RPC integration tests, lint/build, and mobile/desktop browser QA.
 
-## Next implementation sequence
+## Release gates
 
-1. Replay and test the migration in an isolated Supabase project.
-2. Add admin course and lesson authoring screens.
-3. Add learner course catalogue, lesson player, exercises, and results.
-4. Add progress dashboard.
-5. Add offline caching after online data and scoring flows are stable.
-6. Pilot with verified content and adult reviewers before broad release.
+1. Replay the migration in an isolated, disposable Supabase project; do not use production.
+2. Verify `bakenye_learning_private` is not exposed by the Data API.
+3. Test published content access, answer-key denial, and editor permissions across anon/member/admin/historian roles.
+4. Test scoring, first-pass XP, retry behaviour, malformed matching answers, and incomplete answer-key handling.
+5. Run `npm run lint` and `npm run build`.
+6. Complete browser QA for mobile and desktop, including signed-out and signed-in learner states.
+7. Obtain competent Lukenye language and cultural reviewer sign-off before publishing real curriculum.
+8. Complete a separate privacy and safeguarding review for ages 13–17 before enabling any interactive community features for that age group.
+
+No production database, live Supabase project, or deployment may be modified as part of these release checks without explicit approval.
