@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bakenye-ci-${{ github.event.pull_request.number || github.ref }}
@@ -54,3 +54,21 @@ jobs:
           name: bakenye-remediated-package-lock
           path: package-lock.json
           if-no-files-found: error
+      - name: Commit tested dependency lockfile to this PR
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          cp package-lock.json "$RUNNER_TEMP/package-lock.json"
+          git fetch origin "$PR_HEAD_REF"
+          git checkout --detach FETCH_HEAD
+          cp "$RUNNER_TEMP/package-lock.json" package-lock.json
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency lockfile changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: apply non-breaking dependency security updates"
+          git push origin "HEAD:$PR_HEAD_REF"
