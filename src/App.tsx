@@ -220,7 +220,7 @@ function DashboardApp({ user, userRole, onLogout }: { user: any; userRole: any; 
 
   const getAllowedTabs = (role: string) => {
     if (role === 'super_admin') {
-      return ['dashboard', 'users', 'roles', 'content', 'media', 'reports', 'activity_logs', 'settings', 'system_health'];
+      return ['dashboard', 'users', 'roles', 'content', 'media', 'learning', 'reports', 'activity_logs', 'settings', 'system_health'];
     }
     if (role === 'admin') {
       return ['dashboard', 'users', 'content', 'media', 'learning', 'reports', 'activity_logs'];
