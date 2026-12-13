@@ -123,3 +123,5 @@ test('learning catalogue fits a narrow mobile viewport', async ({ page }) => {
   );
   expect(hasHorizontalOverflow).toBe(false);
 });
+
+// Authenticated learner integration coverage is being added on this branch.
