@@ -139,6 +139,7 @@ test('authenticated learner submits an exercise and receives the server result',
   await page.addInitScript(user => {
     // Supabase Auth validates JWT structure and expiry while restoring a session.
     // Use a synthetic, unsigned JWT: every network request remains intercepted below.
+    const expiresAt = Math.floor(Date.now() / 1000) + 86400;
     const payload = {
       sub: user.id,
       aud: 'authenticated',
@@ -147,17 +148,27 @@ test('authenticated learner submits an exercise and receives the server result',
       app_metadata: user.app_metadata,
       user_metadata: user.user_metadata,
       iss: 'https://bakenye-e2e.supabase.co/auth/v1',
-      exp: 1893456000,
+      iat: Math.floor(Date.now() / 1000),
+      exp: expiresAt,
     };
     const base64url = (value: string) => btoa(value).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
     const accessToken = `eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.${base64url(JSON.stringify(payload))}.synthetic-signature`;
-    localStorage.setItem('sb-bakenye-e2e-auth-token', JSON.stringify({
+    const projectRef = new URL('https://bakenye-e2e.supabase.co').hostname.split('.')[0];
+    localStorage.setItem(`sb-${projectRef}-auth-token`, JSON.stringify({
       access_token: accessToken,
       token_type: 'bearer',
-      expires_in: 3600,
-      expires_at: 1893456000,
+      expires_in: 86400,
+      expires_at: expiresAt,
       refresh_token: 'synthetic-refresh-token',
-      user,
+      user: {
+        ...user,
+        confirmed_at: '2026-12-13T00:00:00.000Z',
+        email_confirmed_at: '2026-12-13T00:00:00.000Z',
+        last_sign_in_at: '2026-12-13T00:00:00.000Z',
+        updated_at: '2026-12-13T00:00:00.000Z',
+        identities: [],
+        is_anonymous: false,
+      },
     }));
   }, learner);
   await page.route('**/rest/v1/learning_progress**', route =>
