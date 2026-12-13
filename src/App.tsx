@@ -118,24 +118,38 @@ function ProtectedAdminRoute({
 }) {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
-    
-    if (!user) {
+
+    if (!user?.id) {
+      setIsAdmin(null);
+      setVerifiedUserId(null);
       setCheckingAdmin(false);
       return;
     }
 
-    async function verifyAdmin() {
+    let cancelled = false;
+    setCheckingAdmin(true);
+    setIsAdmin(null);
+
+    const verifyAdmin = async () => {
       const result = await checkIsAdmin(user);
-      setIsAdmin(result);
-      setCheckingAdmin(false);
-    }
-    verifyAdmin();
+      if (!cancelled) {
+        setIsAdmin(result);
+        setVerifiedUserId(user.id);
+        setCheckingAdmin(false);
+      }
+    };
+
+    void verifyAdmin();
+    return () => {
+      cancelled = true;
+    };
   }, [user, isAuthLoading]);
 
-  if (isAuthLoading || checkingAdmin) {
+  if (isAuthLoading || checkingAdmin || (user?.id && (verifiedUserId !== user.id || isAdmin === null))) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center items-center">
         <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
@@ -171,24 +185,38 @@ function PublicLoginRoute({
 }) {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
-    
-    if (!user) {
+
+    if (!user?.id) {
+      setIsAdmin(null);
+      setVerifiedUserId(null);
       setCheckingAdmin(false);
       return;
     }
 
-    async function verifyAdmin() {
+    let cancelled = false;
+    setCheckingAdmin(true);
+    setIsAdmin(null);
+
+    const verifyAdmin = async () => {
       const result = await checkIsAdmin(user);
-      setIsAdmin(result);
-      setCheckingAdmin(false);
-    }
-    verifyAdmin();
+      if (!cancelled) {
+        setIsAdmin(result);
+        setVerifiedUserId(user.id);
+        setCheckingAdmin(false);
+      }
+    };
+
+    void verifyAdmin();
+    return () => {
+      cancelled = true;
+    };
   }, [user, isAuthLoading]);
 
-  if (isAuthLoading || checkingAdmin) {
+  if (isAuthLoading || checkingAdmin || (user?.id && (verifiedUserId !== user.id || isAdmin === null))) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center items-center">
         <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
