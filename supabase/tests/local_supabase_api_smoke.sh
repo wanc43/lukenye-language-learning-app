@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+API_URL="${API_URL:-http://127.0.0.1:54321}"
 : "${API_URL:?Supabase API_URL is required}"
 : "${DB_URL:?Supabase DB_URL is required}"
 : "${ANON_KEY:?Supabase ANON_KEY is required}"
