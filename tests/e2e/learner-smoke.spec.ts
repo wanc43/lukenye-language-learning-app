@@ -149,7 +149,7 @@ test('authenticated learner submits an exercise and receives the server result',
       iss: 'https://bakenye-e2e.supabase.co/auth/v1',
       exp: 1893456000,
     };
-    const base64url = (value: string) => btoa(value).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+    const base64url = (value: string) => btoa(value).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
     const accessToken = `eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.${base64url(JSON.stringify(payload))}.synthetic-signature`;
     localStorage.setItem('sb-bakenye-e2e-auth-token', JSON.stringify({
       access_token: accessToken,
