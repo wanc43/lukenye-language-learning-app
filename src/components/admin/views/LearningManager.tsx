@@ -294,10 +294,10 @@ export default function LearningManager({ userRole }: { userRole: string }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-500">Curriculum studio</p><h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">Lukenye Learning</h1><p className="mt-1 text-sm text-slate-500">Create, revise and publish structured courses, lessons and reviewed exercises.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-500">Curriculum studio</p><h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">Language Learning</h1><p className="mt-1 text-sm text-slate-500">Create, revise and publish structured courses, lessons and reviewed exercises.</p></div>
         <button onClick={loadData} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"><RefreshCw className="h-4 w-4" /> Refresh</button>
       </div>
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Publishing rule:</strong> only publish language material after a competent Lukenye speaker has checked the wording, meaning, examples and audio. Editing published material automatically returns it to draft so the revised version is reviewed before going live.</div>
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Content guidance:</strong> this workspace provides the course and lesson structure. Language terms, translations, examples and explanations are intentionally left for you to supply. Keep incomplete material in draft, and publish only after the content has been reviewed. Editing published material automatically returns it to draft for review.</div>
       {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><CircleAlert className="h-4 w-4 shrink-0" />{error}</div>}
       {message && <div role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4 shrink-0" />{message}</div>}
       {loading ? <div className="flex items-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" />Loading curriculum…</div> : (
