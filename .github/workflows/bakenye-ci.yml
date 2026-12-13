@@ -63,6 +63,54 @@ jobs:
       - name: Test RLS, editor authorization, scoring, XP, and report privacy
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/learning_engine_security.sql
 
+  local-supabase:
+    name: Full local Supabase Auth and Data API smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start disposable local Supabase stack
+        run: supabase start
+      - name: Bootstrap minimal existing-profile contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/local_supabase_bootstrap.sql
+      - name: Apply learning migrations to local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration to local Supabase"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify real Auth service, public Data API, and private-schema exclusion
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          curl --fail --silent --show-error "$API_URL/auth/v1/health" >/dev/null
+          public_status="$(curl --silent --output /tmp/public-api.json --write-out '%{http_code}' \
+            "$API_URL/rest/v1/learning_courses?select=id" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY")"
+          test "$public_status" = "200"
+          private_status="$(curl --silent --output /tmp/private-api.json --write-out '%{http_code}' \
+            "$API_URL/rest/v1/rpc/is_learning_editor" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H "Accept-Profile: bakenye_learning_private")"
+          if [ "$private_status" = "200" ]; then
+            echo "Private learning schema unexpectedly exposed through PostgREST."
+            cat /tmp/private-api.json
+            exit 1
+          fi
+          echo "Auth health passed; public learning API returned HTTP $public_status; private schema request rejected with HTTP $private_status."
   validate:
     name: TypeScript and production build
     runs-on: ubuntu-latest
