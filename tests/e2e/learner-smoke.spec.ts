@@ -101,6 +101,14 @@ test('admin sign-in screen renders', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Bakenye Admin Portal' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Staff Sign In' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Instant Log In as Elder' })).toHaveCount(0);
+});
+
+test('protected admin route redirects unauthenticated visitors to sign-in', async ({ page }) => {
+  await page.goto('/admin');
+
+  await expect(page).toHaveURL(/\\/login$/);
+  await expect(page.getByRole('heading', { name: 'Staff Sign In' })).toBeVisible();
 });
 
 test('learning catalogue fits a narrow mobile viewport', async ({ page }) => {
