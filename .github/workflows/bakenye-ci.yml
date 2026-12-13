@@ -11,6 +11,8 @@ on:
       - "tsconfig.json"
       - "vite.config.ts"
       - ".github/workflows/bakenye-ci.yml"
+      - "tests/**"
+      - "playwright.config.ts"
   workflow_dispatch:
 
 permissions:
