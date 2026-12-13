@@ -2,7 +2,7 @@ name: Bakenye CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/learning-learner-experience]
     paths:
       - "src/**"
       - "supabase/**"
