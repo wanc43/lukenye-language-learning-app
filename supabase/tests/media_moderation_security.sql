@@ -8,9 +8,9 @@ insert into auth.users (id, email) values
   ('80000000-0000-0000-0000-000000000002', 'media-member@test.invalid')
 on conflict (id) do nothing;
 
-insert into public.profiles (id, role, status, is_admin) values
-  ('80000000-0000-0000-0000-000000000001', 'admin', 'active', false),
-  ('80000000-0000-0000-0000-000000000002', 'member', 'active', false)
+insert into public.profiles (id, role, status) values
+  ('80000000-0000-0000-0000-000000000001', 'admin', 'active'),
+  ('80000000-0000-0000-0000-000000000002', 'member', 'active')
 on conflict (id) do nothing;
 
 set local role authenticated;
