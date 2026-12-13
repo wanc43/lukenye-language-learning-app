@@ -51,8 +51,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Bypass third-party Auth, Supabase APIs, or backend API mutations
-  if (url.pathname.includes('/api/') || url.pathname.includes('/auth/v1/')) {
+  // 3. Bypass backend APIs. API responses must not enter the app-shell cache.
+  // Supabase REST reads contain user-scoped data and must always reach the API directly.
+  const isSupabaseApi = [
+    '/auth/v1/',
+    '/rest/v1/',
+    '/storage/v1/',
+    '/realtime/v1/',
+    '/functions/v1/'
+  ].some(prefix => url.pathname.startsWith(prefix));
+
+  if (url.pathname.includes('/api/') || isSupabaseApi) {
     return;
   }
 
