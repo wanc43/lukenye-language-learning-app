@@ -208,7 +208,10 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Build with Supabase intentionally unconfigured
+      - name: Build with synthetic browser-test Supabase configuration
+        env:
+          VITE_SUPABASE_URL: https://bakenye-e2e.supabase.co
+          VITE_SUPABASE_ANON_KEY: bakenye-e2e-anon-key
         run: npm run build
       - name: Install temporary Playwright test runner
         run: npm install --no-save --no-package-lock @playwright/test@1.58.2
