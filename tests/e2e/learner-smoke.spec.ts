@@ -137,10 +137,25 @@ test('authenticated learner submits an exercise and receives the server result',
   };
   let rpcBody: Record<string, unknown> | null = null;
   await page.addInitScript(user => {
+    // Supabase Auth validates JWT structure and expiry while restoring a session.
+    // Use a synthetic, unsigned JWT: every network request remains intercepted below.
+    const payload = {
+      sub: user.id,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: user.email,
+      app_metadata: user.app_metadata,
+      user_metadata: user.user_metadata,
+      iss: 'https://bakenye-e2e.supabase.co/auth/v1',
+      exp: 1893456000,
+    };
+    const base64url = (value: string) => btoa(value).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+    const accessToken = `eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.${base64url(JSON.stringify(payload))}.synthetic-signature`;
     localStorage.setItem('sb-bakenye-e2e-auth-token', JSON.stringify({
-      access_token: 'synthetic-learner-token',
+      access_token: accessToken,
       token_type: 'bearer',
       expires_in: 3600,
+      expires_at: 1893456000,
       refresh_token: 'synthetic-refresh-token',
       user,
     }));
