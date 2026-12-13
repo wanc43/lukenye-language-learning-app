@@ -101,13 +101,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status --env --output-format text)"
+          eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/local_supabase_bootstrap.sql
       - name: Apply learning migrations to local Supabase
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status --env --output-format text)"
+          eval "$(supabase status -o env)"
           for migration in supabase/migrations/*.sql; do
             echo "Applying $migration to local Supabase"
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
@@ -116,7 +116,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status --env --output-format text)"
+          eval "$(supabase status -o env)"
           curl --fail --silent --show-error "$API_URL/auth/v1/health" >/dev/null
           public_status="$(curl --silent --output /tmp/public-api.json --write-out '%{http_code}' \
             "$API_URL/rest/v1/learning_courses?select=id" \
