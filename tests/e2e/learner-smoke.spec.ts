@@ -76,7 +76,7 @@ test('learner can open a published course and lesson', async ({ page }) => {
   await page.getByRole('link', { name: 'Open course' }).click();
 
   await expect(page.getByRole('heading', { name: course.title })).toBeVisible();
-  await expect(page.getByText('1 lessons')).toBeVisible();
+  await expect(page.getByText('1 lesson')).toBeVisible();
   await page.getByRole('link', { name: /First words in Lukenye/ }).click();
 
   await expect(page.getByRole('heading', { name: lesson.title })).toBeVisible();
