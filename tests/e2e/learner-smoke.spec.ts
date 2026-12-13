@@ -1,5 +1,65 @@
 import { expect, test } from '@playwright/test';
 
+const course = {
+  id: '11111111-1111-4111-8111-111111111111',
+  slug: 'introductory-lukenye',
+  title: 'Introductory Lukenye',
+  description: 'A reviewed sample course used only for automated interface testing.',
+  language_code: 'lky',
+  level: 'beginner',
+  status: 'published',
+  sort_order: 1,
+  published_at: '2026-12-13T00:00:00.000Z',
+  created_at: '2026-12-13T00:00:00.000Z',
+  updated_at: '2026-12-13T00:00:00.000Z',
+};
+
+const lesson = {
+  id: '22222222-2222-4222-8222-222222222222',
+  course_id: course.id,
+  slug: 'first-words',
+  title: 'First words in Lukenye',
+  summary: 'A synthetic lesson for browser tests.',
+  lesson_order: 1,
+  estimated_minutes: 3,
+  xp_reward: 10,
+  content: [
+    { type: 'heading', text: 'A simple greeting' },
+    { type: 'paragraph', text: 'This text is synthetic and is not a real Lukenye translation.' },
+  ],
+  status: 'published',
+  published_at: '2026-12-13T00:00:00.000Z',
+  created_at: '2026-12-13T00:00:00.000Z',
+  updated_at: '2026-12-13T00:00:00.000Z',
+};
+
+const exercise = {
+  id: '33333333-3333-4333-8333-333333333333',
+  lesson_id: lesson.id,
+  exercise_order: 1,
+  exercise_type: 'multiple_choice',
+  prompt: 'Which option is marked as the sample greeting?',
+  options: [
+    { id: 'hello', label: 'Hello' },
+    { id: 'farewell', label: 'Goodbye' },
+  ],
+  explanation: 'Synthetic explanation for browser tests.',
+  points: 1,
+};
+
+test.beforeEach(async ({ page }) => {
+  // All learning API calls are intercepted. No test contacts a real Supabase project.
+  await page.route('**/rest/v1/learning_courses**', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([course]) })
+  );
+  await page.route('**/rest/v1/learning_lessons**', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([lesson]) })
+  );
+  await page.route('**/rest/v1/learning_exercises**', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([exercise]) })
+  );
+});
+
 test('learning catalogue renders for signed-out visitors', async ({ page }) => {
   await page.goto('/learn');
 
@@ -8,9 +68,35 @@ test('learning catalogue renders for signed-out visitors', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('Your lessons are open to explore.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
+  await expect(page.getByRole('heading', { name: course.title })).toBeVisible();
 });
 
-test('admin sign-in screen renders without a configured backend', async ({ page }) => {
+test('learner can open a published course and lesson', async ({ page }) => {
+  await page.goto('/learn');
+  await page.getByRole('link', { name: 'Open course' }).click();
+
+  await expect(page.getByRole('heading', { name: course.title })).toBeVisible();
+  await expect(page.getByText('1 lessons')).toBeVisible();
+  await page.getByRole('link', { name: /First words in Lukenye/ }).click();
+
+  await expect(page.getByRole('heading', { name: lesson.title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A simple greeting' })).toBeVisible();
+  await expect(page.getByText('This text is synthetic and is not a real Lukenye translation.')).toBeVisible();
+});
+
+test('signed-out learner can explore an exercise but must sign in to submit', async ({ page }) => {
+  await page.goto('/learn/introductory-lukenye/first-words');
+
+  await expect(page.getByText(exercise.prompt)).toBeVisible();
+  const answer = page.getByRole('button', { name: 'Hello' });
+  await answer.click();
+  await expect(answer).toHaveClass(/border-amber-600/);
+  await expect(page.getByText('Ready to check your answers?')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', '/login');
+  await expect(page.getByRole('button', { name: 'Submit answers' })).toHaveCount(0);
+});
+
+test('admin sign-in screen renders', async ({ page }) => {
   await page.goto('/login');
 
   await expect(page.getByRole('heading', { name: 'Bakenye Admin Portal' })).toBeVisible();
