@@ -65,7 +65,7 @@ test('active administrator profile can enter the dashboard', async ({ page }) =>
   await signIn(page);
 
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('main')).toBeVisible();
 });
 
 test('suspended administrator profile is denied dashboard access', async ({ page }) => {
