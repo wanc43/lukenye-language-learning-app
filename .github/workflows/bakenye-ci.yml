@@ -112,6 +112,12 @@ jobs:
             echo "Applying $migration to local Supabase"
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Exercise real Auth JWT, RLS, scoring RPC, and learner progress
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          bash supabase/tests/local_supabase_api_smoke.sh
       - name: Verify real Auth service, public Data API, and private-schema exclusion
         shell: bash
         run: |
