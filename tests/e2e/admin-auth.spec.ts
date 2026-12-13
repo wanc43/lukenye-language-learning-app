@@ -42,9 +42,22 @@ async function mockSignInAndProfile(page: Page, status: 'active' | 'suspended') 
   await page.route('**/rest/v1/**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   );
-  await page.route('**/rest/v1/profiles**', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(profile) })
-  );
+  await page.route('**/rest/v1/profiles**', async route => {
+    console.log('[admin-auth-e2e] profiles request:', route.request().url());
+    console.log('[admin-auth-e2e] profiles Accept:', route.request().headers()['accept']);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(profile),
+    });
+  });
+
+  page.on('console', message => {
+    console.log('[admin-auth-e2e] browser console:', message.type(), message.text());
+  });
+  page.on('requestfailed', request => {
+    console.log('[admin-auth-e2e] request failed:', request.method(), request.url(), request.failure()?.errorText);
+  });
 }
 
 async function signIn(page: Page) {
