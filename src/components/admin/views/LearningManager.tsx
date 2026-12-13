@@ -260,17 +260,21 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     if (!client || !canEdit) return;
     const nextStatus = lesson.status === 'published' ? 'draft' : 'published';
     if (nextStatus === 'published') {
-      const [{ count: exerciseCount, error: exerciseError }, { count: answerKeyCount, error: answerKeyError }] = await Promise.all([
-        client.from('learning_exercises').select('id', { count: 'exact', head: true }).eq('lesson_id', lesson.id),
-        client.from('learning_answer_keys').select('exercise_id', { count: 'exact', head: true })
-          .in('exercise_id', exercises.filter(item => item.lesson_id === lesson.id).map(item => item.id))
-      ]);
-      if (exerciseError || answerKeyError) {
-        setError(exerciseError?.message || answerKeyError?.message || 'Could not verify lesson exercises.');
+      const { data: lessonExercises, error: exerciseError } = await client.from('learning_exercises')
+        .select('id').eq('lesson_id', lesson.id);
+      if (exerciseError) {
+        setError(exerciseError.message);
         return;
       }
-      if (!lesson.content.length || !exerciseCount || exerciseCount < 1 || answerKeyCount !== exerciseCount) {
-        setError('Add lesson content and at least one exercise with a saved answer key for every question before publishing.');
+      if (!lesson.content.length || !lessonExercises?.length) {
+        setError('Add lesson content and at least one exercise before publishing.');
+        return;
+      }
+      const { count: answerKeyCount, error: answerKeyError } = await client.from('learning_answer_keys')
+        .select('exercise_id', { count: 'exact', head: true })
+        .in('exercise_id', lessonExercises.map(item => item.id));
+      if (answerKeyError || answerKeyCount !== lessonExercises.length) {
+        setError(answerKeyError?.message || 'Every exercise must have a saved answer key before the lesson can be published.');
         return;
       }
     }
