@@ -466,8 +466,9 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               </button>
             )}
           </div>
+        </div>
 
-          {/* Database Configuration Guide Panel */}
+        {/* Database Configuration Guide Panel */}
         <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700/50 shadow-sm space-y-3 text-xs">
           <div className="flex items-center gap-2 border-b dark:border-slate-700 pb-2">
             <Database className="w-4 h-4 text-indigo-500 animate-pulse" />
