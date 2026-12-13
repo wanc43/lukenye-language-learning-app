@@ -162,11 +162,14 @@ function LessonPlayer({ courseSlug, lessonSlug }: { courseSlug: string; lessonSl
   const [result, setResult] = useState<LearningAttemptResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
     async function load() {
+      const client = getSupabase();
+      const { data: sessionData } = client ? await client.auth.getSession() : { data: { session: null } };
       const courseResult = await getPublishedCourse(courseSlug);
       if (courseResult.error || !courseResult.data) {
         if (active) { setError(courseResult.error?.message || 'Course not found.'); setLoading(false); }
@@ -174,6 +177,7 @@ function LessonPlayer({ courseSlug, lessonSlug }: { courseSlug: string; lessonSl
       }
       const lessonResult = await getPublishedLesson(courseResult.data.id, lessonSlug);
       if (!active) return;
+      setSignedIn(Boolean(sessionData.session?.user));
       if (lessonResult.error || !lessonResult.data) setError(lessonResult.error?.message || 'Lesson not found.');
       else {
         setCourse(courseResult.data);
@@ -247,8 +251,14 @@ function LessonPlayer({ courseSlug, lessonSlug }: { courseSlug: string; lessonSl
             <p className="mt-1 text-sm font-semibold">+{result.xp_awarded} XP earned</p>
             <div className="mt-5 flex flex-wrap gap-3"><button onClick={() => navigate(`/learn/${course.slug}`)} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">Back to course</button>{!result.passed && <button onClick={() => { setAnswers({}); setResult(null); }} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800">Try again</button>}</div>
           </div>
-        ) : (
+        ) : signedIn ? (
           <button disabled={submitting || exercises.length === 0} onClick={submit} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-800 px-6 py-3 text-sm font-bold text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-50">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Submit answers</button>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <p className="font-semibold text-amber-950">Ready to check your answers?</p>
+            <p className="mt-1 text-sm text-amber-800">Sign in to submit this lesson, receive your score and save progress.</p>
+            <Link to="/login" className="mt-4 inline-flex items-center rounded-xl bg-amber-800 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-900">Sign in to continue</Link>
+          </div>
         )}
       </div>
     </div>
