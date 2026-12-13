@@ -94,7 +94,7 @@ jobs:
             fi
           }
           trap restore_migrations EXIT
-          supabase start
+          supabase start --exclude realtime,storage,functions,studio,mail,analytics,pooler
           restore_migrations
           trap - EXIT
       - name: Bootstrap minimal existing-profile contract
