@@ -74,19 +74,40 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 3.6.0
-      - name: Start disposable local Supabase stack
-        run: supabase start
+      - name: Start disposable local Supabase stack without auto-applying app migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bakenye-migrations"
+          shopt -s nullglob
+          migrations=(supabase/migrations/*.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "Expected learning migrations were not found."
+            exit 1
+          fi
+          mv "${migrations[@]}" "$RUNNER_TEMP/bakenye-migrations/"
+          restore_migrations() {
+            shopt -s nullglob
+            staged=("$RUNNER_TEMP"/bakenye-migrations/*.sql)
+            if [ "${#staged[@]}" -gt 0 ]; then
+              mv "${staged[@]}" supabase/migrations/
+            fi
+          }
+          trap restore_migrations EXIT
+          supabase start
+          restore_migrations
+          trap - EXIT
       - name: Bootstrap minimal existing-profile contract
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status -o env)"
+          eval "$(supabase status --env --output-format text)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/local_supabase_bootstrap.sql
       - name: Apply learning migrations to local Supabase
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status -o env)"
+          eval "$(supabase status --env --output-format text)"
           for migration in supabase/migrations/*.sql; do
             echo "Applying $migration to local Supabase"
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
@@ -95,7 +116,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status -o env)"
+          eval "$(supabase status --env --output-format text)"
           curl --fail --silent --show-error "$API_URL/auth/v1/health" >/dev/null
           public_status="$(curl --silent --output /tmp/public-api.json --write-out '%{http_code}' \
             "$API_URL/rest/v1/learning_courses?select=id" \
