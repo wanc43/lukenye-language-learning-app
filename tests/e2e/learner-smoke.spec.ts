@@ -124,4 +124,54 @@ test('learning catalogue fits a narrow mobile viewport', async ({ page }) => {
   expect(hasHorizontalOverflow).toBe(false);
 });
 
-// Authenticated learner integration coverage is being added on this branch.
+
+test('authenticated learner submits an exercise and receives the server result', async ({ page }) => {
+  const learner = {
+    id: '55555555-5555-4555-8555-555555555555',
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: 'learner-e2e@example.test',
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: {},
+    created_at: '2026-12-13T00:00:00.000Z',
+  };
+  let rpcBody: Record<string, unknown> | null = null;
+  await page.addInitScript(user => {
+    localStorage.setItem('sb-bakenye-e2e-auth-token', JSON.stringify({
+      access_token: 'synthetic-learner-token',
+      token_type: 'bearer',
+      expires_in: 3600,
+      refresh_token: 'synthetic-refresh-token',
+      user,
+    }));
+  }, learner);
+  await page.route('**/rest/v1/learning_progress**', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  );
+  await page.route('**/rest/v1/rpc/submit_learning_attempt', async route => {
+    rpcBody = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        attempt_id: '66666666-6666-4666-8666-666666666666',
+        score: 100,
+        correct_count: 1,
+        question_count: 1,
+        passed: true,
+        xp_awarded: 10,
+      }),
+    });
+  });
+
+  await page.goto('/learn/introductory-lukenye/first-words');
+  await expect(page.getByRole('heading', { name: lesson.title })).toBeVisible();
+  await page.getByRole('button', { name: 'Hello' }).click();
+  await page.getByRole('button', { name: 'Submit answers' }).click();
+  await expect(page.getByRole('heading', { name: 'Lesson completed' })).toBeVisible();
+  await expect(page.getByText('+10 XP earned')).toBeVisible();
+  expect(rpcBody).toEqual({
+    p_lesson_id: lesson.id,
+    p_answers: { [exercise.id]: 'hello' },
+  });
+});
