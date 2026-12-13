@@ -107,7 +107,7 @@ test('admin sign-in screen renders', async ({ page }) => {
 test('protected admin route redirects unauthenticated visitors to sign-in', async ({ page }) => {
   await page.goto('/admin');
 
-  await expect(page).toHaveURL(/\\/login$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Staff Sign In' })).toBeVisible();
 });
 
