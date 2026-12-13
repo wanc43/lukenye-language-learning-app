@@ -158,6 +158,8 @@ jobs:
           npm audit fix || true
       - name: Install locked dependencies
         run: npm ci
+      - name: Install temporary Playwright types for repository type-check
+        run: npm install --no-save --no-package-lock @playwright/test@1.58.2
       - name: Dependency vulnerability audit
         run: |
           npm audit --json > npm-audit.json || true
