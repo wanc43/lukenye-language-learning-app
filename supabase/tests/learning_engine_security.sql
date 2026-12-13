@@ -313,7 +313,29 @@ begin
   update public.learning_lessons
   set status = 'published', published_at = now()
   where id = '20000000-0000-0000-0000-000000000001';
+
+  -- Demoting a course must also demote its published lessons.
+  update public.learning_courses
+  set status = 'draft', published_at = null
+  where id = '10000000-0000-0000-0000-000000000001';
+
+  select status into v_status
+  from public.learning_lessons
+  where id = '20000000-0000-0000-0000-000000000001';
+
+  if v_status <> 'draft' then
+    raise exception 'FAIL: demoting a course left a published lesson behind';
+  end if;
+
+  begin
+    update public.learning_lessons
+    set status = 'published', published_at = now()
+    where id = '20000000-0000-0000-0000-000000000001';
+    raise exception 'FAIL: lesson was republished after its course was demoted';
+  exception
+    when check_violation then null;
+  end;
 end;
-$$;
+$;
 
 rollback;
