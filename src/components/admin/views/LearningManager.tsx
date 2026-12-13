@@ -260,10 +260,17 @@ export default function LearningManager({ userRole }: { userRole: string }) {
     if (!client || !canEdit) return;
     const nextStatus = lesson.status === 'published' ? 'draft' : 'published';
     if (nextStatus === 'published') {
-      const { count, error: countError } = await client.from('learning_exercises')
-        .select('id', { count: 'exact', head: true }).eq('lesson_id', lesson.id);
-      if (countError || !count || lesson.content.length === 0) {
-        setError(countError?.message || 'Add lesson content and at least one exercise before publishing.');
+      const [{ count: exerciseCount, error: exerciseError }, { count: answerKeyCount, error: answerKeyError }] = await Promise.all([
+        client.from('learning_exercises').select('id', { count: 'exact', head: true }).eq('lesson_id', lesson.id),
+        client.from('learning_answer_keys').select('exercise_id', { count: 'exact', head: true })
+          .in('exercise_id', exercises.filter(item => item.lesson_id === lesson.id).map(item => item.id))
+      ]);
+      if (exerciseError || answerKeyError) {
+        setError(exerciseError?.message || answerKeyError?.message || 'Could not verify lesson exercises.');
+        return;
+      }
+      if (!lesson.content.length || !exerciseCount || exerciseCount < 1 || answerKeyCount !== exerciseCount) {
+        setError('Add lesson content and at least one exercise with a saved answer key for every question before publishing.');
         return;
       }
     }
