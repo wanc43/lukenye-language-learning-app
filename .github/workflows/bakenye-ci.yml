@@ -190,3 +190,34 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: apply non-breaking dependency security updates"
           git push origin "HEAD:$PR_HEAD_REF"
+
+  browser-smoke:
+    name: Browser learner and sign-in smoke tests
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install temporary Playwright test runner
+        run: npm install --no-save --no-package-lock @playwright/test@1.58.2
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Build with Supabase intentionally unconfigured
+        run: npm run build
+      - name: Run desktop and mobile browser smoke tests
+        run: npx playwright test
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bakenye-playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
