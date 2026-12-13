@@ -287,7 +287,9 @@ $$;
 -- Lesson publication is rejected at the database boundary when its course is draft.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
-do $$
+do $
+declare
+  v_status text;
 begin
   update public.learning_lessons
   set status = 'draft', published_at = null
@@ -336,6 +338,6 @@ begin
     when check_violation then null;
   end;
 end;
-$;
+$$;
 
 rollback;
