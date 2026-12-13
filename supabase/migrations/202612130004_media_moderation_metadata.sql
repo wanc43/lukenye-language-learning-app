@@ -15,7 +15,7 @@ as $$
     from public.profiles p
     where p.id = auth.uid()
       and p.status = 'active'
-      and (p.role in ('super_admin', 'admin') or p.is_admin = true)
+      and p.role in ('super_admin', 'admin')
   );
 $$;
 
