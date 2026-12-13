@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const course = {
   id: '11111111-1111-4111-8111-111111111111',
-  slug: 'introductory-lukenye',
-  title: 'Introductory Lukenye',
+  slug: 'sample-language-course',
+  title: 'Sample language course',
   description: 'A reviewed sample course used only for automated interface testing.',
   language_code: 'lky',
   level: 'beginner',
@@ -17,15 +17,15 @@ const course = {
 const lesson = {
   id: '22222222-2222-4222-8222-222222222222',
   course_id: course.id,
-  slug: 'first-words',
-  title: 'First words in Lukenye',
+  slug: 'first-lesson',
+  title: 'First lesson',
   summary: 'A synthetic lesson for browser tests.',
   lesson_order: 1,
   estimated_minutes: 3,
   xp_reward: 10,
   content: [
-    { type: 'heading', text: 'A simple greeting' },
-    { type: 'paragraph', text: 'This text is synthetic and is not a real Lukenye translation.' },
+    { type: 'heading', text: 'Lesson overview' },
+    { type: 'paragraph', text: 'This is placeholder lesson content. Add reviewed language material here when it is ready.' },
   ],
   status: 'published',
   published_at: '2026-12-13T00:00:00.000Z',
@@ -38,12 +38,12 @@ const exercise = {
   lesson_id: lesson.id,
   exercise_order: 1,
   exercise_type: 'multiple_choice',
-  prompt: 'Which option is marked as the sample greeting?',
+  prompt: 'Which option is selected in this sample exercise?',
   options: [
-    { id: 'hello', label: 'Hello' },
-    { id: 'farewell', label: 'Goodbye' },
+    { id: 'hello', label: 'Option A' },
+    { id: 'farewell', label: 'Option B' },
   ],
-  explanation: 'Synthetic explanation for browser tests.',
+  explanation: 'This explanation is placeholder guidance. Replace it with a reviewed explanation when lesson content is added.',
   points: 1,
 };
 
@@ -77,18 +77,18 @@ test('learner can open a published course and lesson', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: course.title })).toBeVisible();
   await expect(page.getByText('1 lesson')).toBeVisible();
-  await page.getByRole('link', { name: /First words in Lukenye/ }).click();
+  await page.getByRole('link', { name: /First lesson/ }).click();
 
   await expect(page.getByRole('heading', { name: lesson.title })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'A simple greeting' })).toBeVisible();
-  await expect(page.getByText('This text is synthetic and is not a real Lukenye translation.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lesson overview' })).toBeVisible();
+  await expect(page.getByText('This is placeholder lesson content. Add reviewed language material here when it is ready.')).toBeVisible();
 });
 
 test('signed-out learner can explore an exercise but must sign in to submit', async ({ page }) => {
-  await page.goto('/learn/introductory-lukenye/first-words');
+  await page.goto('/learn/sample-language-course/first-lesson');
 
   await expect(page.getByText(exercise.prompt)).toBeVisible();
-  const answer = page.getByRole('button', { name: 'Hello' });
+  const answer = page.getByRole('button', { name: 'Option A' });
   await answer.click();
   await expect(answer).toHaveClass(/border-amber-600/);
   await expect(page.getByText('Ready to check your answers?')).toBeVisible();
@@ -179,9 +179,9 @@ test('authenticated learner submits an exercise and receives the server result',
     });
   });
 
-  await page.goto('/learn/introductory-lukenye/first-words');
+  await page.goto('/learn/sample-language-course/first-lesson');
   await expect(page.getByRole('heading', { name: lesson.title })).toBeVisible();
-  await page.getByRole('button', { name: 'Hello' }).click();
+  await page.getByRole('button', { name: 'Option A' }).click();
   await page.getByRole('button', { name: 'Submit answers' }).click();
   await expect(page.getByRole('heading', { name: 'Lesson completed' })).toBeVisible();
   await expect(page.getByText('+10 XP earned')).toBeVisible();
