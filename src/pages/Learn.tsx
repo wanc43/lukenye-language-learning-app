@@ -132,7 +132,7 @@ function CourseDetail({ slug }: { slug: string }) {
         <h1 className="mt-3 text-3xl font-black sm:text-4xl">{course.title}</h1>
         <p className="mt-3 max-w-2xl leading-7 text-slate-300">{course.description}</p>
         <div className="mt-7 flex flex-wrap gap-5 text-sm text-slate-300">
-          <span className="inline-flex items-center gap-2"><BookOpen className="h-4 w-4" /> {course.lessons.length} lessons</span>
+          <span className="inline-flex items-center gap-2"><BookOpen className="h-4 w-4" /> {course.lessons.length} {course.lessons.length === 1 ? 'lesson' : 'lessons'}</span>
           <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> {completed.size} completed</span>
           <span className="inline-flex items-center gap-2"><Trophy className="h-4 w-4" /> {totalXp} XP earned</span>
         </div>
