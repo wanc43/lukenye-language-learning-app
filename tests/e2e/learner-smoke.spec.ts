@@ -7,7 +7,7 @@ test('learning catalogue renders for signed-out visitors', async ({ page }) => {
     page.getByRole('heading', { name: 'Learn a little. Remember a lot.' })
   ).toBeVisible();
   await expect(page.getByText('Your lessons are open to explore.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
 });
 
 test('admin sign-in screen renders without a configured backend', async ({ page }) => {
