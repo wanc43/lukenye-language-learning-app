@@ -37,7 +37,8 @@ do $$
 declare v_count integer; v_approved_by uuid; v_approved_at timestamptz;
 begin
  select count(*) into v_count from public.oral_history;
- if v_count <> 2 then raise exception 'FAIL: active admin must see all moderation states; saw % rows',v_count; end if;
+ if v_count <> 3 then raise exception 'FAIL: active admin must see all moderation states; saw % rows',v_count; end if;
+ if (select status from public.oral_history where id='83000000-0000-0000-0000-000000000001') <> 'pending' then raise exception 'FAIL: pre-existing legacy row did not default to pending'; end if;
  update public.oral_history set status='approved' where id='82000000-0000-0000-0000-000000000001';
  select approved_by,approved_at into v_approved_by,v_approved_at from public.oral_history where id='82000000-0000-0000-0000-000000000001';
  if v_approved_by <> auth.uid() or v_approved_at is null then raise exception 'FAIL: approval audit metadata missing'; end if;
