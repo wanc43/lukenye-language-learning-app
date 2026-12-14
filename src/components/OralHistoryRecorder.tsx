@@ -18,7 +18,7 @@ import {
   Clock,
   AudioLines
 } from 'lucide-react';
-import { getSupabase, getSupabaseConfig } from '../lib/supabaseClient';
+import { getSupabase } from '../lib/supabaseClient';
 
 
 interface ElderMetadata {
@@ -28,7 +28,6 @@ interface ElderMetadata {
 
 export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecordingSubmitted?: () => void }) {
   const supabase = getSupabase();
-  const { isConfigured } = getSupabaseConfig();
   
   // Auth state
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -432,7 +431,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
           <div className="space-y-2">
             <h3 className="text-3xl font-serif font-black text-heritage-brown dark:text-slate-200">Interview Submitted Successfully!</h3>
             <p className="text-sm text-heritage-brown/60 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-              Your audio interview with <strong>{metadata.elderName}</strong> has been secured in the Supabase media vault. The Elder Council will review and approve the transcript shortly.
+              Your recording has been stored privately and is awaiting an authorized administrator review.
             </p>
           </div>
           <button 
