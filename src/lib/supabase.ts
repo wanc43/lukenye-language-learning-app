@@ -587,7 +587,6 @@ export async function createContribution(
     };
   }
 
-  const id = generateUUID();
   const createdAt = new Date().toISOString();
   const content = JSON.stringify({ description, imageUrl, type, userEmail, userId });
 
