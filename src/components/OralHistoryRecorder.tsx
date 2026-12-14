@@ -642,7 +642,6 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
                 />
               </div>
 
->
 
             </div>
 
