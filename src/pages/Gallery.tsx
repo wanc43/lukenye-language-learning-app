@@ -27,7 +27,7 @@ import {
   Eye
 } from 'lucide-react';
 import { getSupabase, checkIsAdmin } from '../lib/supabaseClient';
-import { getGalleryImages, addGalleryImage, uploadMedia } from '../lib/supabase';
+
 import UploadZone from '../components/ui/UploadZone';
 import SEO from '../components/SEO';
 
@@ -121,19 +121,8 @@ export default function Gallery() {
       const client = getSupabase();
       let combinedList: UnifiedMediaItem[] = [];
 
-      // 1. Fetch images from Supabase Gallery
-      const rawImages = await getGalleryImages(true);
-      const formattedImages: UnifiedMediaItem[] = rawImages.map(img => ({
-        id: img.id,
-        title: img.title,
-        fileUrl: img.imageUrl,
-        fileType: 'image',
-        description: img.description || '',
-        category: img.category || 'General',
-        created_at: img.created_at || new Date().toISOString(),
-        authorName: 'Contributor'
-      }));
-      combinedList = [...combinedList, ...formattedImages];
+      // Legacy image Gallery is withheld until schema, RLS, storage visibility
+      // and its moderation workflow have been verified.
 
       // 2. Fetch oral histories and audio tracks from Supabase `oral_history` table
       if (client) {
@@ -436,15 +425,9 @@ export default function Gallery() {
                 </button>
               </div>
 
-              {user && (
-                <button
-                  onClick={() => setShowUploadModal(true)}
-                  className="px-5 py-3 bg-heritage-terracotta hover:bg-heritage-brown text-white text-xs font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer shadow-md flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Contribute Media</span>
-                </button>
-              )}
+              <p className="text-xs text-heritage-brown/60 dark:text-stone-400">
+                Archive image contributions are temporarily paused while publication and storage permissions are reviewed.
+              </p>
             </div>
           </div>
 
