@@ -137,37 +137,32 @@ export default function Gallery() {
 
       // 2. Fetch oral histories and audio tracks from Supabase `oral_history` table
       if (client) {
-        const { data: oralTracks } = await client.from('oral_history').select('*');
+        // Public oral history is fail-closed: only explicitly approved rows with a real audio URL.
+        const { data: oralTracks, error: oralHistoryError } = await client
+          .from('oral_history')
+          .select('id, title, topic, duration, audio_url, recording_date, created_at')
+          .eq('status', 'approved')
+          .not('audio_url', 'is', null);
+        if (oralHistoryError) throw oralHistoryError;
         if (oralTracks && oralTracks.length > 0) {
-          const formattedAudio: UnifiedMediaItem[] = oralTracks.map(track => ({
-            id: `audio-${track.id}`,
-            title: track.title || 'Oral Narrative',
-            fileUrl: track.audio_url || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-            fileType: 'audio',
-            description: track.summary || track.narration_summary || `Oral history narration regarding Bakenyi ${track.topic || 'traditions'}.`,
-            category: track.topic || 'Tradition',
-            created_at: track.recording_date || track.created_at || new Date().toISOString(),
-            duration: track.duration || '3:00',
-            authorName: track.elder || track.narrator || 'Elder Storyteller'
-          }));
+          const formattedAudio: UnifiedMediaItem[] = oralTracks
+            .filter(track => typeof track.audio_url === 'string' && track.audio_url.trim().length > 0)
+            .map(track => ({
+              id: `audio-${track.id}`,
+              title: track.title || 'Oral Narrative',
+              fileUrl: track.audio_url,
+              fileType: 'audio',
+              description: 'Approved oral history recording.',
+              category: track.topic || 'Tradition',
+              created_at: track.recording_date || track.created_at || new Date().toISOString(),
+              duration: track.duration || undefined,
+              authorName: 'Bakenye Archive'
+            }));
           combinedList = [...combinedList, ...formattedAudio];
         }
 
-        // 3. Fetch custom video files from database `vlogs` table
-        const { data: videoTracks } = await client.from('vlogs').select('*');
-        if (videoTracks && videoTracks.length > 0) {
-          const formattedVideo: UnifiedMediaItem[] = videoTracks.map(vid => ({
-            id: vid.id,
-            title: vid.title,
-            fileUrl: vid.video_url || vid.file_url,
-            fileType: 'video',
-            description: vid.description || '',
-            category: vid.category || 'General',
-            created_at: vid.created_at || new Date().toISOString(),
-            authorName: 'Contributor'
-          }));
-          combinedList = [...combinedList, ...formattedVideo];
-        }
+        // The legacy vlogs table has no verified moderation contract yet.
+        // Do not expose its rows publicly until its schema and RLS are audited.
       }
 
       // Sort and set strict live items
