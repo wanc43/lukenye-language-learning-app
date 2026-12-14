@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import { getSupabase, checkIsAdmin } from '../lib/supabaseClient';
 
-import UploadZone from '../components/ui/UploadZone';
 import SEO from '../components/SEO';
 
 interface UnifiedMediaItem {
@@ -77,11 +76,6 @@ export default function Gallery() {
   // Custom upload modal state
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [showUploadModal, setShowUploadModal] = useState(false);
-  const [uploadCategory, setUploadCategory] = useState('Landscape');
-  const [uploadType, setUploadType] = useState<'image' | 'audio' | 'video'>('image');
-  const [uploadedFiles, setUploadedFiles] = useState<Array<{ url: string; title: string; desc: string; type: 'image' | 'audio' | 'video' }>>([]);
-  const [submittingImage, setSubmittingImage] = useState(false);
 
   // Toast notifications
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -169,95 +163,6 @@ export default function Gallery() {
   useEffect(() => {
     loadMediaLibrary();
   }, []);
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = e.target.files ? Array.from(e.target.files) as File[] : [];
-    if (selectedFiles.length === 0) return;
-
-    setSubmittingImage(true);
-    const newUploads = [...uploadedFiles];
-    
-    for (const file of selectedFiles) {
-      try {
-        const { url, error } = await uploadMedia(file, 'images');
-        if (error) throw error;
-        
-        const cleanTitle = file.name
-          .replace(/\.[^/.]+$/, "")
-          .split(/[-_]+/)
-          .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-          .join(" ");
-
-        newUploads.push({
-          url,
-          title: cleanTitle,
-          desc: '',
-          type: uploadType
-        });
-      } catch (err: any) {
-        console.error("Gallery file upload error:", err);
-        showToast(`Failed to upload ${file.name}: ${err.message || 'Storage error'}`, 'error');
-      }
-    }
-    
-    setUploadedFiles(newUploads);
-    setSubmittingImage(false);
-  };
-
-  const handleAddImage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (uploadedFiles.length === 0) return;
-
-    setSubmittingImage(true);
-    try {
-      const client = getSupabase();
-      if (client) {
-        // Direct DB insertion
-        for (const file of uploadedFiles) {
-          if (file.type === 'image') {
-            await addGalleryImage(
-              file.title,
-              file.url,
-              file.desc,
-              uploadCategory,
-              isAdmin ? 'approved' : 'pending'
-            );
-          } else if (file.type === 'audio') {
-            await client.from('oral_history').insert({
-              title: file.title,
-              audio_url: file.url,
-              summary: file.desc,
-              topic: uploadCategory,
-              elder: user?.email || 'Anonymous Contributor',
-              recording_date: new Date().toISOString().split('T')[0]
-            });
-          } else if (file.type === 'video') {
-            await client.from('vlogs').insert({
-              title: file.title,
-              video_url: file.url,
-              description: file.desc,
-              category: uploadCategory,
-              status: isAdmin ? 'approved' : 'pending'
-            });
-          }
-        }
-      }
-
-      showToast(isAdmin 
-        ? `Successfully published ${uploadedFiles.length} asset(s) to the public gallery in bulk!` 
-        : `Successfully submitted ${uploadedFiles.length} asset(s) to the moderation queue in bulk!`,
-        "success"
-      );
-      
-      setShowUploadModal(false);
-      setUploadedFiles([]);
-      await loadMediaLibrary();
-    } catch (err: any) {
-      showToast(err.message || "Failed to submit assets.", "error");
-    } finally {
-      setSubmittingImage(false);
-    }
-  };
 
   // Audio preview playback hooks
   useEffect(() => {
@@ -700,143 +605,7 @@ export default function Gallery() {
         )}
       </AnimatePresence>
 
-      {/* UPLOAD MODAL FOR CONCISED BULK CONTRIBUTORS */}
-      <AnimatePresence>
-        {showUploadModal && (
-          <div className="fixed inset-0 bg-heritage-brown/65 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white dark:bg-stone-900 rounded-[32px] p-8 max-w-2xl w-full shadow-2xl relative text-left border border-heritage-brown/10 dark:border-stone-800"
-            >
-              <button 
-                onClick={() => { setShowUploadModal(false); setUploadedFiles([]); }}
-                className="absolute right-6 top-6 p-2 text-heritage-brown/40 dark:text-stone-400 hover:text-heritage-brown dark:hover:text-stone-100 rounded-full cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
 
-              <h2 className="text-2xl font-serif font-black text-heritage-brown dark:text-white mb-6">Contribute Traditional Media Assets</h2>
-
-              <form onSubmit={handleAddImage} className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-stone-400 ml-1">Asset Category</label>
-                    <select
-                      value={uploadCategory}
-                      onChange={(e) => setUploadCategory(e.target.value)}
-                      className="w-full px-4 py-3 bg-heritage-cream/40 dark:bg-stone-950 border border-heritage-brown/15 dark:border-stone-800 focus:border-heritage-terracotta rounded-xl outline-none font-bold text-xs text-heritage-brown dark:text-white"
-                    >
-                      <option value="Landscape">Landscape</option>
-                      <option value="Tradition">Tradition</option>
-                      <option value="Craft">Craft</option>
-                      <option value="History">History</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-stone-400 ml-1">Media Type</label>
-                    <select
-                      value={uploadType}
-                      onChange={(e) => setUploadType(e.target.value as any)}
-                      className="w-full px-4 py-3 bg-heritage-cream/40 dark:bg-stone-950 border border-heritage-brown/15 dark:border-stone-800 focus:border-heritage-terracotta rounded-xl outline-none font-bold text-xs text-heritage-brown dark:text-white"
-                    >
-                      <option value="image">Image File</option>
-                      <option value="audio">Audio Voice Track</option>
-                      <option value="video">Video Documentary</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-stone-400 ml-1 block mb-1">
-                      Upload Asset
-                    </label>
-                    <UploadZone
-                      accept={
-                        uploadType === 'image' ? ["image/*"] :
-                        uploadType === 'audio' ? ["audio/*"] : ["video/*"]
-                      }
-                      maxSizeMB={uploadType === 'video' ? 100 : 25}
-                      bucket={uploadType === 'audio' ? 'audio' : 'images'}
-                      folderPath={`gallery/${uploadType}`}
-                      label={`Select ${uploadType.toUpperCase()} file`}
-                      hint="Drag & drop file or click to browse"
-                      onUploadSuccess={(url, file) => {
-                        setUploadedFiles(prev => [
-                          ...prev,
-                          {
-                            url,
-                            title: file.name.replace(/\.[^/.]+$/, ""),
-                            desc: '',
-                            type: uploadType
-                          }
-                        ]);
-                        showToast(`Uploaded ${file.name} successfully.`);
-                      }}
-                      onUploadError={(err) => showToast(`Upload Error: ${err}`, 'error')}
-                    />
-                  </div>
-                </div>
-
-                {uploadedFiles.length > 0 && (
-                  <div className="space-y-4 max-h-72 overflow-y-auto pr-1 border-t border-b border-heritage-brown/5 dark:border-stone-800 py-4">
-                    <label className="text-[9px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-stone-400 ml-1 block">Uploaded Assets ({uploadedFiles.length})</label>
-                    {uploadedFiles.map((file, idx) => (
-                      <div key={idx} className="flex gap-4 p-3 bg-heritage-cream/10 dark:bg-stone-850 rounded-xl border border-heritage-brown/5 dark:border-stone-800 relative items-start">
-                        {file.type === 'image' && (
-                          <img src={file.url} className="w-16 h-16 object-cover rounded-xl border border-heritage-brown/5 shrink-0" alt="Preview" />
-                        )}
-                        <div className="flex-grow space-y-2">
-                          <input
-                            type="text"
-                            required
-                            value={file.title}
-                            onChange={(e) => {
-                              const copy = [...uploadedFiles];
-                              copy[idx].title = e.target.value;
-                              setUploadedFiles(copy);
-                            }}
-                            placeholder="Asset Title"
-                            className="w-full px-3 py-1.5 bg-white dark:bg-stone-900 border border-heritage-brown/10 dark:border-stone-800 focus:border-heritage-olive/20 rounded-xl outline-none text-xs font-bold text-heritage-brown dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500"
-                          />
-                          <input
-                            type="text"
-                            value={file.desc}
-                            onChange={(e) => {
-                              const copy = [...uploadedFiles];
-                              copy[idx].desc = e.target.value;
-                              setUploadedFiles(copy);
-                            }}
-                            placeholder="Asset Description (optional)"
-                            className="w-full px-3 py-1.5 bg-white dark:bg-stone-900 border border-heritage-brown/10 dark:border-stone-800 focus:border-heritage-olive/20 rounded-xl outline-none text-xs font-medium text-heritage-brown/70 dark:text-stone-300 placeholder-stone-400 dark:placeholder-stone-500"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setUploadedFiles(prev => prev.filter((_, i) => i !== idx))}
-                          className="p-1 hover:bg-rose-50 dark:hover:bg-stone-800 rounded-lg text-rose-500 cursor-pointer self-center"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <button
-                  disabled={submittingImage || uploadedFiles.length === 0}
-                  type="submit"
-                  className="w-full py-4 bg-heritage-terracotta hover:bg-heritage-brown text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-md flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:opacity-50"
-                >
-                  {submittingImage ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
-                  <span>Publish All {uploadedFiles.length > 0 ? `(${uploadedFiles.length} Assets)` : ''}</span>
-                </button>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       {/* TOAST PANEL */}
       <AnimatePresence>
