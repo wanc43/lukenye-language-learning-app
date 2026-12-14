@@ -22,19 +22,9 @@ import { getSupabase, getSupabaseConfig } from '../lib/supabaseClient';
 
 
 interface ElderMetadata {
-  elderName: string;
-  clanName: string;
-  approxAge: string;
   topic: string;
-  location: string;
   description: string;
-  contributorName: string;
 }
-
-const BAKENYI_CLANS = [
-  'Abanyalye', 'Abasinda', 'Abasoko', 'Abagweri', 'Abakerenge', 
-  'Abakoma', 'Abasaba', 'Abawungwe', 'Abasongora', 'Other'
-];
 
 export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecordingSubmitted?: () => void }) {
   const supabase = getSupabase();
@@ -47,15 +37,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
   const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   // Form state
-  const [metadata, setMetadata] = useState<ElderMetadata>({
-    elderName: '',
-    clanName: BAKENYI_CLANS[0],
-    approxAge: '',
-    topic: '',
-    location: '',
-    description: '',
-    contributorName: ''
-  });
+  const [metadata, setMetadata] = useState<ElderMetadata>({ topic: '', description: '' });
 
   // Recorder states
   const [recordingStatus, setRecordingStatus] = useState<'idle' | 'recording' | 'paused' | 'stopped'>('idle');
@@ -87,23 +69,11 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     if (supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
         setCurrentUser(session?.user || null);
-        if (session?.user?.email) {
-          setMetadata(prev => ({ 
-            ...prev, 
-            contributorName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || '' 
-          }));
-        }
         setIsAuthChecking(false);
       });
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
         setCurrentUser(session?.user || null);
-        if (session?.user?.email) {
-          setMetadata(prev => ({ 
-            ...prev, 
-            contributorName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || '' 
-          }));
-        }
       });
 
       return () => {
@@ -418,15 +388,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
 
   const handleReset = () => {
     discardRecording();
-    setMetadata({
-      elderName: '',
-      clanName: BAKENYI_CLANS[0],
-      approxAge: '',
-      topic: '',
-      location: '',
-      description: '',
-      contributorName: currentUser?.email?.split('@')[0] || ''
-    });
+    setMetadata({ topic: '', description: '' });
     setUploadSuccess(false);
     setUploadProgress(0);
     setConsentConfirmed(false);
@@ -491,7 +453,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
             </div>
             <h2 className="text-3xl font-serif font-bold text-heritage-brown dark:text-slate-100">Oral History Recorder</h2>
             <p className="text-sm text-heritage-brown/60 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
-              Preserve the fading wisdom of Bakenyi cultural custodians. Connect a microphone, enter the elder's details, capture the discussion, and broadcast it to the digital library database.
+              Capture an interview only after informed consent. Recordings remain private and pending until an authorized review.
             </p>
           </div>
 
@@ -650,66 +612,15 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
 
             </div>
 
-            {/* Elder Profile Metadata Intake Form */}
+            {/* Recording Context */}
             <div className="lg:col-span-7 space-y-5">
               
               <div className="flex items-center gap-2.5 pb-2 border-b border-heritage-brown/5 dark:border-slate-800">
                 <Users className="w-4 h-4 text-heritage-terracotta" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-slate-400">Elder Profile & Context</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-slate-400">Recording Context</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Elder's Full Name *</label>
-                  <input 
-                    required
-                    type="text" 
-                    placeholder="e.g. Mzee Wanume Moses"
-                    value={metadata.elderName}
-                    onChange={(e) => setMetadata({ ...metadata, elderName: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Clan / Lineage *</label>
-                  <select 
-                    value={metadata.clanName}
-                    onChange={(e) => setMetadata({ ...metadata, clanName: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  >
-                    {BAKENYI_CLANS.map(clan => (
-                      <option key={clan} value={clan}>{clan}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Approximate Age (Optional)</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 78 years"
-                    value={metadata.approxAge}
-                    onChange={(e) => setMetadata({ ...metadata, approxAge: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Geographic Origin / Territory</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Namasagali, Kamuli District"
-                    value={metadata.location}
-                    onChange={(e) => setMetadata({ ...metadata, location: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
+                            <div className="space-y-1.5">
                 <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Historical Topic of Discussion *</label>
                 <input 
                   required
@@ -725,23 +636,14 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
                 <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Interview Log / Detailed Description</label>
                 <textarea 
                   rows={4}
-                  placeholder="Summarize the core lineage stories, key names, wars, migration paths, or traditional sayings discussed in this segment..."
+                  placeholder="Add a brief non-identifying summary only. Do not include names, contact details, or other personal information."
                   value={metadata.description}
                   onChange={(e) => setMetadata({ ...metadata, description: e.target.value })}
                   className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200 resize-none"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Recorded By (Your Name)</label>
-                <input 
-                  type="text" 
-                  placeholder="Enter your name"
-                  value={metadata.contributorName}
-                  onChange={(e) => setMetadata({ ...metadata, contributorName: e.target.value })}
-                  className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                />
-              </div>
+>
 
             </div>
 
