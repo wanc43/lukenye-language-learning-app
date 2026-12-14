@@ -745,66 +745,23 @@ export const deleteUser = async (id: string): Promise<boolean> => {
 };
 
 // 4. MEDIA
+// Legacy gallery-images moderation helpers are deliberately fail-closed.
+// The bucket's hosted visibility and RLS are not verified; do not list, upload,
+// approve or delete through this legacy path. Official recordings use MediaView.
 export const fetchMediaFiles = async (): Promise<MediaFile[]> => {
-  const client = getSupabase();
-  if (client) {
-    try {
-      const { data, error } = await client.storage.from('gallery-images').list();
-      if (!error && data) {
-        return data.map((f: any) => ({
-          name: f.name,
-          url: client.storage.from('gallery-images').getPublicUrl(f.name).data.publicUrl,
-          size: f.metadata?.size || 0,
-          created_at: f.created_at || new Date().toISOString(),
-          status: 'approved'
-        }));
-      }
-    } catch (e) {
-      console.error('Supabase Storage fetchMediaFiles exception:', e);
-    }
-  }
   return [];
 };
 
-export const uploadMediaFile = async (file: File): Promise<MediaFile> => {
-  const client = getSupabase();
-  if (!client) {
-    throw new Error('Supabase client is unavailable.');
-  }
-
-  const fileName = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-  const { data, error } = await client.storage.from('gallery-images').upload(fileName, file, { upsert: true });
-
-  if (error) {
-    console.error('Supabase uploadMediaFile error:', error.message);
-    throw new Error(`Upload failed: ${error.message}`);
-  }
-
-  const publicUrl = client.storage.from('gallery-images').getPublicUrl(fileName).data.publicUrl;
-  return {
-    name: fileName,
-    url: publicUrl,
-    size: file.size,
-    created_at: new Date().toISOString(),
-    status: 'pending'
-  };
+export const uploadMediaFile = async (_file: File): Promise<MediaFile> => {
+  throw new Error('Legacy gallery uploads are paused pending storage and moderation verification.');
 };
 
-export const updateMediaStatus = async (name: string, status: 'approved' | 'rejected'): Promise<MediaFile | null> => {
+export const updateMediaStatus = async (_name: string, _status: 'approved' | 'rejected'): Promise<MediaFile | null> => {
   return null;
 };
 
-export const deleteMediaFile = async (name: string): Promise<boolean> => {
-  const client = getSupabase();
-  if (client) {
-    try {
-      await client.storage.from('gallery-images').remove([name]);
-      return true;
-    } catch (e) {
-      console.error('Supabase storage remove media failed:', e);
-    }
-  }
-  return true;
+export const deleteMediaFile = async (_name: string): Promise<boolean> => {
+  return false;
 };
 
 const fName = (s: string) => s.split('/').pop() || s;

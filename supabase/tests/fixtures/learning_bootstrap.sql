@@ -35,3 +35,28 @@ alter table public.profiles enable row level security;
 create policy "Test fixture profiles readable" on public.profiles
   for select using (true);
 grant select on public.profiles to anon, authenticated;
+
+
+-- Minimal legacy oral-history contract for isolated moderation migration tests.
+create table public.oral_history (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  elder text,
+  narrator text,
+  clan text,
+  role text,
+  topic text default 'Tradition',
+  duration text,
+  duration_seconds integer default 0,
+  image_url text,
+  audio_url text,
+  recording_date text,
+  transcription jsonb default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.oral_history enable row level security;
+grant select, insert, update, delete on public.oral_history to anon, authenticated;
+
+insert into public.oral_history (id, title)
+values ('83000000-0000-0000-0000-000000000001', 'Synthetic pre-migration legacy row')
+on conflict (id) do nothing;
