@@ -56,3 +56,7 @@ create table public.oral_history (
 );
 alter table public.oral_history enable row level security;
 grant select, insert, update, delete on public.oral_history to anon, authenticated;
+
+insert into public.oral_history (id, title)
+values ('83000000-0000-0000-0000-000000000001', 'Synthetic pre-migration legacy row')
+on conflict (id) do nothing;
