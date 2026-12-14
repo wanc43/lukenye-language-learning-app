@@ -64,6 +64,8 @@ jobs:
           done
       - name: Test RLS, editor authorization, scoring, XP, and report privacy
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/learning_engine_security.sql
+      - name: Test legacy oral-history publication RLS and approval audit
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_oral_history_moderation.sql
 
   local-supabase:
     name: Full local Supabase Auth and Data API smoke test
