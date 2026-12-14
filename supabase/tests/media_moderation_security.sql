@@ -45,6 +45,24 @@ begin
 end;
 $$;
 
+-- A broad permissive policy simulates a future/general Storage policy.
+-- The bucket-specific restrictive policy must still deny non-admin access.
+create policy "test broad authenticated storage access"
+on storage.objects for all to authenticated
+using (true) with check (true);
+
+do $
+begin
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('bakenye-official-recordings-private-v1', 'member/forbidden.webm', auth.uid()::text);
+    raise exception 'FAIL: ordinary member uploaded to private official recordings bucket';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$;
+
 select set_config('request.jwt.claim.sub', '80000000-0000-0000-0000-000000000001', true);
 do $$
 declare
