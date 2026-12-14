@@ -61,3 +61,24 @@ alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant select on storage.buckets to authenticated;
+
+
+-- Minimal legacy oral-history contract for isolated moderation migration tests.
+create table public.oral_history (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  elder text,
+  narrator text,
+  clan text,
+  role text,
+  topic text default 'Tradition',
+  duration text,
+  duration_seconds integer default 0,
+  image_url text,
+  audio_url text,
+  recording_date text,
+  transcription jsonb default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.oral_history enable row level security;
+grant select, insert, update, delete on public.oral_history to anon, authenticated;
