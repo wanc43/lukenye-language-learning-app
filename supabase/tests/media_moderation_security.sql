@@ -13,6 +13,12 @@ insert into public.profiles (id, role, status) values
   ('80000000-0000-0000-0000-000000000002', 'member', 'active')
 on conflict (id) do nothing;
 
+-- A broad permissive policy simulates a future/general Storage policy.
+-- The bucket-specific restrictive policy must still deny non-admin access.
+create policy "test broad authenticated storage access"
+on storage.objects for all to authenticated
+using (true) with check (true);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '80000000-0000-0000-0000-000000000002', true);
 
@@ -44,12 +50,6 @@ begin
   end;
 end;
 $$;
-
--- A broad permissive policy simulates a future/general Storage policy.
--- The bucket-specific restrictive policy must still deny non-admin access.
-create policy "test broad authenticated storage access"
-on storage.objects for all to authenticated
-using (true) with check (true);
 
 do $
 begin
