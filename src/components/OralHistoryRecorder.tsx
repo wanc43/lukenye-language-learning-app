@@ -143,6 +143,10 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
       setErrorMessage('Only active administrators can create official recordings.');
       return;
     }
+    if (!consentConfirmed) {
+      setErrorMessage('Obtain and confirm informed consent before starting the microphone.');
+      return;
+    }
     setErrorMessage(null);
     audioChunksRef.current = [];
     
