@@ -16,7 +16,7 @@ grant execute on function public.is_bakenye_history_reviewer() to authenticated;
 
 alter table public.oral_history
   add column if not exists status text not null default 'pending',
-  add column if not exists approved_by uuid references public.profiles(id) on delete set null,
+  add column if not exists approved_by uuid references public.profiles(id) on delete restrict,
   add column if not exists approved_at timestamptz;
 
 alter table public.oral_history drop constraint if exists oral_history_moderation_status_check;
