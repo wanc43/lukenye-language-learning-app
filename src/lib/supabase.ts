@@ -579,83 +579,66 @@ export async function createContribution(
   userId: string,
   status: 'pending' | 'approved' | 'rejected' = 'pending'
 ): Promise<{ data: Contribution | null; error: Error | null }> {
-  const id = generateUUID();
-  const contentStr = JSON.stringify({ description, imageUrl, type, userEmail, userId });
-
-  const contributionObj: Contribution = {
-    id,
-    title,
-    status,
-    created_at: new Date().toISOString(),
-    description,
-    imageUrl,
-    type,
-    userEmail,
-    userId
-  };
-
-  // Always store locally first for offline resilience
-  try {
-    const stored = localStorage.getItem('supabase_emulated_contributions') || '[]';
-    const list = JSON.parse(stored);
-    list.unshift(contributionObj);
-    localStorage.setItem('supabase_emulated_contributions', JSON.stringify(list));
-  } catch (e) {
-    console.warn('Failed to cache contribution locally:', e);
-  }
-
   const client = getSupabase();
   if (!client) {
-    return { data: contributionObj, error: null };
+    return {
+      data: null,
+      error: new Error('Contribution submission is unavailable because the server is not configured.')
+    };
   }
 
+  const createdAt = new Date().toISOString();
+  const content = JSON.stringify({ description, imageUrl, type, userEmail, userId });
+
   try {
-    // Avoid sending custom string id if primary key is uuid
-    const { data: dbData, error } = await client
+    const { data, error } = await client
       .from('contributions')
       .insert({
         title,
-        content: contentStr,
+        content,
         status,
         reporter_id: userId,
-        created_at: new Date().toISOString()
+        created_at: createdAt
       })
       .select('id, title, content, status, created_at')
       .single();
 
-    if (error) {
-      // Fallback with custom generated ID in case UUID schema is set differently
-      const { error: errorWithId } = await client.from('contributions').insert({
-        id,
-        title,
-        content: contentStr,
-        status,
-        reporter_id: userId,
-        created_at: new Date().toISOString()
-      });
-      if (errorWithId) {
-        const friendly = getFriendlyErrorMessage(errorWithId);
-        console.warn('createContribution database insert notice, saved to local cache:', friendly);
-        return { data: contributionObj, error: null };
-      }
-      return { data: contributionObj, error: null };
+    if (error) throw error;
+    if (!data) {
+      throw new Error('The server did not confirm that the contribution was saved.');
     }
-    
-    const returnedId = dbData?.id || id;
-    const finalObj = {
-      ...contributionObj,
-      id: returnedId,
-      created_at: dbData?.created_at || contributionObj.created_at
+
+    const savedContribution: Contribution = {
+      id: data.id,
+      title: data.title,
+      status: data.status || status,
+      created_at: data.created_at || createdAt,
+      description,
+      imageUrl,
+      type,
+      userEmail,
+      userId
     };
 
-    return { 
-      data: finalObj, 
-      error: null 
-    };
+    // Cache only after the database confirms the write. This cache is not a queue.
+    try {
+      const stored = localStorage.getItem('supabase_emulated_contributions') || '[]';
+      const parsed: unknown = JSON.parse(stored);
+      const list: Contribution[] = Array.isArray(parsed) ? parsed : [];
+      list.unshift(savedContribution);
+      localStorage.setItem('supabase_emulated_contributions', JSON.stringify(list));
+    } catch (cacheError) {
+      console.warn('Contribution saved remotely, but local cache update failed:', cacheError);
+    }
+
+    return { data: savedContribution, error: null };
   } catch (err: any) {
-    const friendly = getFriendlyErrorMessage(err);
-    console.warn('createContribution failed, saved to local cache:', friendly);
-    return { data: contributionObj, error: null };
+    const message = getFriendlyErrorMessage(err);
+    console.error('Contribution database submission failed:', message);
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error(message)
+    };
   }
 }
 
