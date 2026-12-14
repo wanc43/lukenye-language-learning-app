@@ -50,6 +50,33 @@ using (
   and (select public.is_bakenye_media_admin())
 );
 
+
+-- Restrictive policies make the bucket boundary effective even if a broad
+-- permissive Storage policy is added elsewhere in the project.
+drop policy if exists "bakenye_official_recordings_admin_read_guard" on storage.objects;
+create policy "bakenye_official_recordings_admin_read_guard"
+on storage.objects as restrictive for select to authenticated
+using (
+  bucket_id <> 'bakenye-official-recordings-private-v1'
+  or (select public.is_bakenye_media_admin())
+);
+
+drop policy if exists "bakenye_official_recordings_admin_insert_guard" on storage.objects;
+create policy "bakenye_official_recordings_admin_insert_guard"
+on storage.objects as restrictive for insert to authenticated
+with check (
+  bucket_id <> 'bakenye-official-recordings-private-v1'
+  or (select public.is_bakenye_media_admin())
+);
+
+drop policy if exists "bakenye_official_recordings_admin_delete_guard" on storage.objects;
+create policy "bakenye_official_recordings_admin_delete_guard"
+on storage.objects as restrictive for delete to authenticated
+using (
+  bucket_id <> 'bakenye-official-recordings-private-v1'
+  or (select public.is_bakenye_media_admin())
+);
+
 alter table public.media_assets
   add column if not exists consent_confirmed boolean not null default false,
   add column if not exists consent_text_version text,
