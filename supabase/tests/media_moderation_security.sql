@@ -75,10 +75,10 @@ begin
   end if;
 
   insert into public.media_assets
-    (bucket_id, storage_path, asset_kind, mime_type, size_bytes, uploaded_by)
+    (bucket_id, storage_path, asset_kind, mime_type, size_bytes, uploaded_by, consent_confirmed, consent_text_version, consent_confirmed_at)
   values
-    ('bakenye-official-audio-private', '80000000-0000-0000-0000-000000000001/synthetic-recording.webm',
-     'official_recording', 'audio/webm', 512, auth.uid())
+    ('bakenye-official-recordings-private-v1', '80000000-0000-0000-0000-000000000001/synthetic-recording.webm',
+     'official_recording', 'audio/webm', 512, auth.uid(), true, 'test-consent-v1', now())
   returning id into v_id;
 
   update public.media_assets set status = 'approved' where id = v_id;
