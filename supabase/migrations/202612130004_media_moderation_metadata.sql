@@ -1,6 +1,6 @@
 -- Durable moderation metadata for private Bakenye media.
--- Storage bucket configuration and object policies are intentionally not changed here:
--- the existing hosted Storage state has not been inspected or verified.
+-- The dedicated private official-recordings bucket and object policies are added
+-- by the following migration. Existing legacy buckets are deliberately untouched.
 begin;
 
 create or replace function public.is_bakenye_media_admin()
