@@ -74,6 +74,13 @@ begin
     raise exception 'FAIL: active admin was denied media administrator access';
   end if;
 
+  if (select public from storage.buckets where id = 'bakenye-official-recordings-private-v1') is distinct from false then
+    raise exception 'FAIL: official recordings bucket is not private';
+  end if;
+
+  insert into storage.objects (bucket_id, name, owner_id)
+  values ('bakenye-official-recordings-private-v1', 'synthetic/admin-recording.webm', auth.uid()::text);
+
   insert into public.media_assets
     (bucket_id, storage_path, asset_kind, mime_type, size_bytes, uploaded_by, consent_confirmed, consent_text_version, consent_confirmed_at)
   values
