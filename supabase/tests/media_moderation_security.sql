@@ -51,7 +51,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 begin
   begin
     insert into storage.objects (bucket_id, name, owner_id)
@@ -61,7 +61,7 @@ begin
     null;
   end;
 end;
-$;
+$$;
 
 select set_config('request.jwt.claim.sub', '80000000-0000-0000-0000-000000000001', true);
 do $$
