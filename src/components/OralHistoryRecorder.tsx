@@ -19,7 +19,7 @@ import {
   AudioLines
 } from 'lucide-react';
 import { getSupabase, getSupabaseConfig } from '../lib/supabaseClient';
-import { createContribution, uploadAudioFile } from '../lib/supabase';
+
 
 interface ElderMetadata {
   elderName: string;
@@ -43,6 +43,8 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
   // Auth state
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   // Form state
   const [metadata, setMetadata] = useState<ElderMetadata>({
@@ -112,6 +114,28 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     }
   }, [supabase]);
 
+  // Official recordings are restricted to active administrators. Database RLS and Storage
+  // policies independently enforce this; this check only controls the user experience.
+  useEffect(() => {
+    let cancelled = false;
+    const verifyAdmin = async () => {
+      if (!supabase || !currentUser?.id) {
+        if (!cancelled) setIsAdmin(false);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('role, status')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+      if (!cancelled) {
+        setIsAdmin(!error && data?.status === 'active' && ['admin', 'super_admin'].includes(data?.role));
+      }
+    };
+    verifyAdmin();
+    return () => { cancelled = true; };
+  }, [supabase, currentUser?.id]);
+
   // Handle timer ticks
   useEffect(() => {
     if (recordingStatus === 'recording') {
@@ -146,6 +170,10 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
 
   // Start microphone capture & MediaRecorder
   const startRecording = async () => {
+    if (!currentUser?.id || !isAdmin) {
+      setErrorMessage('Only active administrators can create official recordings.');
+      return;
+    }
     setErrorMessage(null);
     audioChunksRef.current = [];
     
@@ -317,73 +345,73 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     }
   };
 
-  // Submit Oral History to Supabase
+  // Submit official oral history to a dedicated private bucket and durable moderation row.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!audioBlob) {
-      setErrorMessage("Please capture an audio recording before submitting.");
+    if (!supabase || !currentUser?.id || !isAdmin) {
+      setErrorMessage('Only active administrators can submit official recordings.');
       return;
     }
-    if (!metadata.elderName.trim() || !metadata.topic.trim()) {
-      setErrorMessage("Elder's Name and Topic are required fields.");
+    if (!audioBlob) {
+      setErrorMessage('Please capture an audio recording before submitting.');
+      return;
+    }
+    if (!metadata.topic.trim()) {
+      setErrorMessage('A recording topic is required.');
+      return;
+    }
+    if (!consentConfirmed) {
+      setErrorMessage('Confirm that the interviewee gave informed consent before recording and archiving.');
       return;
     }
 
     setIsUploading(true);
     setUploadProgress(20);
     setErrorMessage(null);
+    const bucket = 'bakenye-official-recordings-private-v1';
+    const storagePath = `${currentUser.id}/${crypto.randomUUID()}.webm`;
 
     try {
-      const cleanElderName = metadata.elderName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      const fileName = `elder_interview_${cleanElderName}_${Date.now()}.webm`;
-      
-      setUploadProgress(50);
-      
-      // Upload audio file blob with size validation & client-side compression
-      const { url: audioUrl, error: uploadErr } = await uploadAudioFile(audioBlob, fileName, {
-        maxSizeBytes: 25 * 1024 * 1024, // 25 MB max limit
-        enableCompression: true
+      if (audioBlob.size <= 0 || audioBlob.size > 25 * 1024 * 1024) {
+        throw new Error('Recording must be between 1 byte and 25 MB.');
+      }
+      setUploadProgress(45);
+      const { error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(storagePath, audioBlob, {
+          contentType: audioBlob.type || 'audio/webm',
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
+
+      setUploadProgress(75);
+      const { error: metadataError } = await supabase.from('media_assets').insert({
+        bucket_id: bucket,
+        storage_path: storagePath,
+        asset_kind: 'official_recording',
+        status: 'pending',
+        mime_type: audioBlob.type || 'audio/webm',
+        size_bytes: audioBlob.size,
+        title: metadata.topic.trim(),
+        description: metadata.description.trim() || null,
+        attribution: null,
+        uploaded_by: currentUser.id,
+        consent_confirmed: true,
+        consent_text_version: 'oral-history-consent-v1',
+        consent_confirmed_at: new Date().toISOString()
       });
-      if (uploadErr) throw uploadErr;
-
-      setUploadProgress(80);
-
-      // Create rich contribution metadata
-      const descBlock = `
-        🗣️ INTERVIEWEE: ${metadata.elderName}
-        🛡️ CLAN / TOTEM: ${metadata.clanName}
-        🎂 ESTIMATED AGE: ${metadata.approxAge || 'Unknown'}
-        📍 GEOGRAPHIC ORIGIN: ${metadata.location || 'Bakenyi Territory'}
-        
-        📜 CONTEXT SUMMARY:
-        ${metadata.description || 'No summary text provided.'}
-        
-        🎤 CONSOLIDATED BY: ${metadata.contributorName || 'Heritage Contributor'}
-      `.trim().replace(/ {2,}/g, ' ');
-
-      const title = `[Oral History] ${metadata.topic} (by ${metadata.elderName})`;
-      
-      const { error: dbErr } = await createContribution(
-        title,
-        descBlock,
-        'audio',
-        audioUrl,
-        currentUser?.email || 'contributor@bakenye.com',
-        currentUser?.id || 'anonymous_elder_session'
-      );
-
-      if (dbErr) throw dbErr;
+      if (metadataError) {
+        await supabase.storage.from(bucket).remove([storagePath]);
+        throw metadataError;
+      }
 
       setUploadProgress(100);
       setIsUploading(false);
       setUploadSuccess(true);
-      
-      if (onRecordingSubmitted) {
-        onRecordingSubmitted();
-      }
+      if (onRecordingSubmitted) onRecordingSubmitted();
     } catch (err: any) {
-      console.error('Submission failed:', err);
-      setErrorMessage(err.message || "Failed to submit oral history recording. Using offline emulated sandbox save.");
+      console.error('Official recording submission failed:', err);
+      setErrorMessage(err?.message || 'Recording submission failed. No public fallback was attempted.');
       setIsUploading(false);
     }
   };
@@ -401,7 +429,15 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     });
     setUploadSuccess(false);
     setUploadProgress(0);
+    setConsentConfirmed(false);
   };
+
+  if (isAuthChecking) {
+    return <div className="p-6 text-sm text-slate-500">Checking administrator access…</div>;
+  }
+  if (!currentUser || !isAdmin) {
+    return <div className="p-6 rounded-2xl border border-amber-200 bg-amber-50 text-sm text-amber-900">Official recording is restricted to signed-in, active administrators.</div>;
+  }
 
   return (
     <div id="oral-history-container" className="bg-white dark:bg-slate-900 border border-heritage-brown/5 dark:border-slate-800/60 rounded-[32px] p-6 md:p-10 shadow-sm overflow-hidden text-left max-w-4xl mx-auto">
@@ -723,14 +759,25 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
           </div>
 
           {/* Form Actions footer */}
+          <label className="flex items-start gap-3 rounded-xl border border-heritage-brown/10 dark:border-slate-700 p-4 text-xs leading-relaxed">
+            <input
+              type="checkbox"
+              checked={consentConfirmed}
+              onChange={(event) => setConsentConfirmed(event.target.checked)}
+              className="mt-0.5"
+              required
+            />
+            <span>I confirm that the person being recorded has given informed consent to this recording and its private archival review. This does not authorize public publication.</span>
+          </label>
+
           <div className="pt-6 border-t border-heritage-brown/5 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[10px] text-heritage-brown/40 dark:text-slate-500 max-w-sm leading-relaxed">
-              Upon submission, the audio will be saved securely to the Supabase Media storage bucket and mapped to a pending contribution registry.
+              The recording is uploaded to a private administrator-only bucket and remains pending. No public URL is created.
             </p>
             
             <button
               type="submit"
-              disabled={isUploading || !audioBlob}
+              disabled={isUploading || !audioBlob || !consentConfirmed}
               className={`w-full sm:w-auto px-10 py-4.5 rounded-2xl text-xs font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2.5 ${
                 !audioBlob 
                   ? 'bg-heritage-brown/10 text-heritage-brown/30 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600' 
