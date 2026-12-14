@@ -35,3 +35,29 @@ alter table public.profiles enable row level security;
 create policy "Test fixture profiles readable" on public.profiles
   for select using (true);
 grant select on public.profiles to anon, authenticated;
+
+-- Minimal Storage schema for isolated SQL policy/migration tests.
+-- This is a test fixture, not a production schema replacement.
+create schema if not exists storage;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null references storage.buckets(id),
+  name text not null,
+  owner_id text,
+  metadata jsonb,
+  unique (bucket_id, name)
+);
+
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
+grant select on storage.buckets to authenticated;
