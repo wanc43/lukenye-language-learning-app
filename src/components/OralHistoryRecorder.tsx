@@ -18,42 +18,25 @@ import {
   Clock,
   AudioLines
 } from 'lucide-react';
-import { getSupabase, getSupabaseConfig } from '../lib/supabaseClient';
-import { createContribution, uploadAudioFile } from '../lib/supabase';
+import { getSupabase } from '../lib/supabaseClient';
+
 
 interface ElderMetadata {
-  elderName: string;
-  clanName: string;
-  approxAge: string;
   topic: string;
-  location: string;
   description: string;
-  contributorName: string;
 }
-
-const BAKENYI_CLANS = [
-  'Abanyalye', 'Abasinda', 'Abasoko', 'Abagweri', 'Abakerenge', 
-  'Abakoma', 'Abasaba', 'Abawungwe', 'Abasongora', 'Other'
-];
 
 export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecordingSubmitted?: () => void }) {
   const supabase = getSupabase();
-  const { isConfigured } = getSupabaseConfig();
   
   // Auth state
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   // Form state
-  const [metadata, setMetadata] = useState<ElderMetadata>({
-    elderName: '',
-    clanName: BAKENYI_CLANS[0],
-    approxAge: '',
-    topic: '',
-    location: '',
-    description: '',
-    contributorName: ''
-  });
+  const [metadata, setMetadata] = useState<ElderMetadata>({ topic: '', description: '' });
 
   // Recorder states
   const [recordingStatus, setRecordingStatus] = useState<'idle' | 'recording' | 'paused' | 'stopped'>('idle');
@@ -85,23 +68,11 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     if (supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
         setCurrentUser(session?.user || null);
-        if (session?.user?.email) {
-          setMetadata(prev => ({ 
-            ...prev, 
-            contributorName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || '' 
-          }));
-        }
         setIsAuthChecking(false);
       });
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
         setCurrentUser(session?.user || null);
-        if (session?.user?.email) {
-          setMetadata(prev => ({ 
-            ...prev, 
-            contributorName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || '' 
-          }));
-        }
       });
 
       return () => {
@@ -111,6 +82,28 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
       setIsAuthChecking(false);
     }
   }, [supabase]);
+
+  // Official recordings are restricted to active administrators. Database RLS and Storage
+  // policies independently enforce this; this check only controls the user experience.
+  useEffect(() => {
+    let cancelled = false;
+    const verifyAdmin = async () => {
+      if (!supabase || !currentUser?.id) {
+        if (!cancelled) setIsAdmin(false);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('role, status')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+      if (!cancelled) {
+        setIsAdmin(!error && data?.status === 'active' && ['admin', 'super_admin'].includes(data?.role));
+      }
+    };
+    verifyAdmin();
+    return () => { cancelled = true; };
+  }, [supabase, currentUser?.id]);
 
   // Handle timer ticks
   useEffect(() => {
@@ -146,6 +139,14 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
 
   // Start microphone capture & MediaRecorder
   const startRecording = async () => {
+    if (!currentUser?.id || !isAdmin) {
+      setErrorMessage('Only active administrators can create official recordings.');
+      return;
+    }
+    if (!consentConfirmed) {
+      setErrorMessage('Obtain and confirm informed consent before starting the microphone.');
+      return;
+    }
     setErrorMessage(null);
     audioChunksRef.current = [];
     
@@ -317,91 +318,91 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
     }
   };
 
-  // Submit Oral History to Supabase
+  // Submit official oral history to a dedicated private bucket and durable moderation row.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!audioBlob) {
-      setErrorMessage("Please capture an audio recording before submitting.");
+    if (!supabase || !currentUser?.id || !isAdmin) {
+      setErrorMessage('Only active administrators can submit official recordings.');
       return;
     }
-    if (!metadata.elderName.trim() || !metadata.topic.trim()) {
-      setErrorMessage("Elder's Name and Topic are required fields.");
+    if (!audioBlob) {
+      setErrorMessage('Please capture an audio recording before submitting.');
+      return;
+    }
+    if (!metadata.topic.trim()) {
+      setErrorMessage('A recording topic is required.');
+      return;
+    }
+    if (!consentConfirmed) {
+      setErrorMessage('Confirm that the interviewee gave informed consent before recording and archiving.');
       return;
     }
 
     setIsUploading(true);
     setUploadProgress(20);
     setErrorMessage(null);
+    const bucket = 'bakenye-official-recordings-private-v1';
+    const storagePath = `${currentUser.id}/${crypto.randomUUID()}.webm`;
 
     try {
-      const cleanElderName = metadata.elderName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      const fileName = `elder_interview_${cleanElderName}_${Date.now()}.webm`;
-      
-      setUploadProgress(50);
-      
-      // Upload audio file blob with size validation & client-side compression
-      const { url: audioUrl, error: uploadErr } = await uploadAudioFile(audioBlob, fileName, {
-        maxSizeBytes: 25 * 1024 * 1024, // 25 MB max limit
-        enableCompression: true
+      if (audioBlob.size <= 0 || audioBlob.size > 25 * 1024 * 1024) {
+        throw new Error('Recording must be between 1 byte and 25 MB.');
+      }
+      setUploadProgress(45);
+      const { error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(storagePath, audioBlob, {
+          contentType: audioBlob.type || 'audio/webm',
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
+
+      setUploadProgress(75);
+      const { error: metadataError } = await supabase.from('media_assets').insert({
+        bucket_id: bucket,
+        storage_path: storagePath,
+        asset_kind: 'official_recording',
+        status: 'pending',
+        mime_type: audioBlob.type || 'audio/webm',
+        size_bytes: audioBlob.size,
+        title: metadata.topic.trim(),
+        description: metadata.description.trim() || null,
+        attribution: null,
+        uploaded_by: currentUser.id,
+        consent_confirmed: true,
+        consent_text_version: 'oral-history-consent-v1',
+        consent_confirmed_at: new Date().toISOString()
       });
-      if (uploadErr) throw uploadErr;
-
-      setUploadProgress(80);
-
-      // Create rich contribution metadata
-      const descBlock = `
-        🗣️ INTERVIEWEE: ${metadata.elderName}
-        🛡️ CLAN / TOTEM: ${metadata.clanName}
-        🎂 ESTIMATED AGE: ${metadata.approxAge || 'Unknown'}
-        📍 GEOGRAPHIC ORIGIN: ${metadata.location || 'Bakenyi Territory'}
-        
-        📜 CONTEXT SUMMARY:
-        ${metadata.description || 'No summary text provided.'}
-        
-        🎤 CONSOLIDATED BY: ${metadata.contributorName || 'Heritage Contributor'}
-      `.trim().replace(/ {2,}/g, ' ');
-
-      const title = `[Oral History] ${metadata.topic} (by ${metadata.elderName})`;
-      
-      const { error: dbErr } = await createContribution(
-        title,
-        descBlock,
-        'audio',
-        audioUrl,
-        currentUser?.email || 'contributor@bakenye.com',
-        currentUser?.id || 'anonymous_elder_session'
-      );
-
-      if (dbErr) throw dbErr;
+      if (metadataError) {
+        await supabase.storage.from(bucket).remove([storagePath]);
+        throw metadataError;
+      }
 
       setUploadProgress(100);
       setIsUploading(false);
       setUploadSuccess(true);
-      
-      if (onRecordingSubmitted) {
-        onRecordingSubmitted();
-      }
+      if (onRecordingSubmitted) onRecordingSubmitted();
     } catch (err: any) {
-      console.error('Submission failed:', err);
-      setErrorMessage(err.message || "Failed to submit oral history recording. Using offline emulated sandbox save.");
+      console.error('Official recording submission failed:', err);
+      setErrorMessage(err?.message || 'Recording submission failed. No public fallback was attempted.');
       setIsUploading(false);
     }
   };
 
   const handleReset = () => {
     discardRecording();
-    setMetadata({
-      elderName: '',
-      clanName: BAKENYI_CLANS[0],
-      approxAge: '',
-      topic: '',
-      location: '',
-      description: '',
-      contributorName: currentUser?.email?.split('@')[0] || ''
-    });
+    setMetadata({ topic: '', description: '' });
     setUploadSuccess(false);
     setUploadProgress(0);
+    setConsentConfirmed(false);
   };
+
+  if (isAuthChecking) {
+    return <div className="p-6 text-sm text-slate-500">Checking administrator access…</div>;
+  }
+  if (!currentUser || !isAdmin) {
+    return <div className="p-6 rounded-2xl border border-amber-200 bg-amber-50 text-sm text-amber-900">Official recording is restricted to signed-in, active administrators.</div>;
+  }
 
   return (
     <div id="oral-history-container" className="bg-white dark:bg-slate-900 border border-heritage-brown/5 dark:border-slate-800/60 rounded-[32px] p-6 md:p-10 shadow-sm overflow-hidden text-left max-w-4xl mx-auto">
@@ -434,7 +435,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
           <div className="space-y-2">
             <h3 className="text-3xl font-serif font-black text-heritage-brown dark:text-slate-200">Interview Submitted Successfully!</h3>
             <p className="text-sm text-heritage-brown/60 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-              Your audio interview with <strong>{metadata.elderName}</strong> has been secured in the Supabase media vault. The Elder Council will review and approve the transcript shortly.
+              Your recording has been stored privately and is awaiting an authorized administrator review.
             </p>
           </div>
           <button 
@@ -455,7 +456,7 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
             </div>
             <h2 className="text-3xl font-serif font-bold text-heritage-brown dark:text-slate-100">Oral History Recorder</h2>
             <p className="text-sm text-heritage-brown/60 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
-              Preserve the fading wisdom of Bakenyi cultural custodians. Connect a microphone, enter the elder's details, capture the discussion, and broadcast it to the digital library database.
+              Capture an interview only after informed consent. Recordings remain private and pending until an authorized review.
             </p>
           </div>
 
@@ -614,66 +615,15 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
 
             </div>
 
-            {/* Elder Profile Metadata Intake Form */}
+            {/* Recording Context */}
             <div className="lg:col-span-7 space-y-5">
               
               <div className="flex items-center gap-2.5 pb-2 border-b border-heritage-brown/5 dark:border-slate-800">
                 <Users className="w-4 h-4 text-heritage-terracotta" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-slate-400">Elder Profile & Context</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-heritage-brown/60 dark:text-slate-400">Recording Context</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Elder's Full Name *</label>
-                  <input 
-                    required
-                    type="text" 
-                    placeholder="e.g. Mzee Wanume Moses"
-                    value={metadata.elderName}
-                    onChange={(e) => setMetadata({ ...metadata, elderName: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Clan / Lineage *</label>
-                  <select 
-                    value={metadata.clanName}
-                    onChange={(e) => setMetadata({ ...metadata, clanName: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  >
-                    {BAKENYI_CLANS.map(clan => (
-                      <option key={clan} value={clan}>{clan}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Approximate Age (Optional)</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 78 years"
-                    value={metadata.approxAge}
-                    onChange={(e) => setMetadata({ ...metadata, approxAge: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-                
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Geographic Origin / Territory</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Namasagali, Kamuli District"
-                    value={metadata.location}
-                    onChange={(e) => setMetadata({ ...metadata, location: e.target.value })}
-                    className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
+                            <div className="space-y-1.5">
                 <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Historical Topic of Discussion *</label>
                 <input 
                   required
@@ -689,23 +639,13 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
                 <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Interview Log / Detailed Description</label>
                 <textarea 
                   rows={4}
-                  placeholder="Summarize the core lineage stories, key names, wars, migration paths, or traditional sayings discussed in this segment..."
+                  placeholder="Add a brief non-identifying summary only. Do not include names, contact details, or other personal information."
                   value={metadata.description}
                   onChange={(e) => setMetadata({ ...metadata, description: e.target.value })}
                   className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200 resize-none"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-wider text-heritage-brown/60 dark:text-slate-400 ml-1">Recorded By (Your Name)</label>
-                <input 
-                  type="text" 
-                  placeholder="Enter your name"
-                  value={metadata.contributorName}
-                  onChange={(e) => setMetadata({ ...metadata, contributorName: e.target.value })}
-                  className="w-full px-5 py-3.5 bg-heritage-cream/10 dark:bg-slate-800/40 border-2 border-heritage-brown/5 dark:border-slate-700/60 focus:border-heritage-terracotta/20 rounded-2xl outline-none transition-all font-medium text-heritage-brown dark:text-slate-200"
-                />
-              </div>
 
             </div>
 
@@ -723,14 +663,25 @@ export default function OralHistoryRecorder({ onRecordingSubmitted }: { onRecord
           </div>
 
           {/* Form Actions footer */}
+          <label className="flex items-start gap-3 rounded-xl border border-heritage-brown/10 dark:border-slate-700 p-4 text-xs leading-relaxed">
+            <input
+              type="checkbox"
+              checked={consentConfirmed}
+              onChange={(event) => setConsentConfirmed(event.target.checked)}
+              className="mt-0.5"
+              required
+            />
+            <span>I confirm that the person being recorded has given informed consent to this recording and its private archival review. This does not authorize public publication.</span>
+          </label>
+
           <div className="pt-6 border-t border-heritage-brown/5 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[10px] text-heritage-brown/40 dark:text-slate-500 max-w-sm leading-relaxed">
-              Upon submission, the audio will be saved securely to the Supabase Media storage bucket and mapped to a pending contribution registry.
+              The recording is uploaded to a private administrator-only bucket and remains pending. No public URL is created.
             </p>
             
             <button
               type="submit"
-              disabled={isUploading || !audioBlob}
+              disabled={isUploading || !audioBlob || !consentConfirmed}
               className={`w-full sm:w-auto px-10 py-4.5 rounded-2xl text-xs font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2.5 ${
                 !audioBlob 
                   ? 'bg-heritage-brown/10 text-heritage-brown/30 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600' 

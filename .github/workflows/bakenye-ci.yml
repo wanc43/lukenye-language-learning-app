@@ -64,6 +64,8 @@ jobs:
           done
       - name: Test RLS, editor authorization, scoring, XP, and report privacy
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/learning_engine_security.sql
+      - name: Test media moderation metadata and admin-only recording authorization
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/media_moderation_security.sql
 
   local-supabase:
     name: Full local Supabase Auth and Data API smoke test
@@ -96,7 +98,7 @@ jobs:
             fi
           }
           trap restore_migrations EXIT
-          supabase start --exclude realtime,storage,functions,studio,mail,analytics,pooler
+          supabase start --exclude realtime,functions,studio,mail,analytics,pooler
           restore_migrations
           trap - EXIT
       - name: Bootstrap minimal existing-profile contract
