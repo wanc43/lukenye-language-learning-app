@@ -440,83 +440,18 @@ function getBucketNameForFile(file: File, type?: string): string {
   return 'gallery-images';
 }
 
-export async function uploadMedia(file: File, type: 'images' | 'pdfs'): Promise<{ url: string; error: Error | null }> {
-  // Validate file size and type
-  const mime = file.type.toLowerCase();
-  const nameLower = file.name.toLowerCase();
-
-  // Size limit validation
-  const maxImageSize = 10 * 1024 * 1024; // 10MB
-  const maxPdfSize = 20 * 1024 * 1024;   // 20MB
-  const maxVideoSize = 50 * 1024 * 1024; // 50MB
-  const maxAudioSize = 25 * 1024 * 1024; // 25MB
-
-  if (type === 'pdfs' || mime === 'application/pdf' || nameLower.endsWith('.pdf')) {
-    if (file.size > maxPdfSize) {
-      return { url: '', error: new Error(`PDF size (${formatFileSize(file.size)}) exceeds the maximum limit of 20 MB.`) };
-    }
-  } else if (mime.startsWith('video/') || nameLower.match(/\.(mp4|mov|avi|mkv)$/i)) {
-    if (file.size > maxVideoSize) {
-      return { url: '', error: new Error(`Video size (${formatFileSize(file.size)}) exceeds the maximum limit of 50 MB.`) };
-    }
-  } else if (mime.startsWith('image/')) {
-    if (file.size > maxImageSize) {
-      return { url: '', error: new Error(`Image size (${formatFileSize(file.size)}) exceeds the maximum limit of 10 MB.`) };
-    }
-  }
-
-  // If uploading audio via uploadMedia, validate size & compress first
-  let fileToUpload = file;
-  if (file.type.startsWith('audio/') || file.name.match(/\.(mp3|wav|webm|ogg|m4a)$/i)) {
-    const valResult = await validateAndCompressAudio(file, { maxSizeBytes: maxAudioSize });
-    if (valResult.error) {
-      return { url: '', error: valResult.error };
-    }
-    fileToUpload = new File([valResult.blob], file.name, { type: valResult.blob.type || file.type });
-  }
-
-  const client = getSupabase();
-  if (!client) {
-    return { url: '', error: new Error('Supabase client is not initialized or configured.') };
-  }
-
-  try {
-    const primaryBucket = getBucketNameForFile(fileToUpload, type);
-    const fileExt = fileToUpload.name.split('.').pop() || 'bin';
-    const uniqueId = Math.random().toString(36).substring(2, 10);
-    
-    // Fetch authenticated user session
-    const { data: { session } } = await client.auth.getSession();
-    const userId = session?.user?.id;
-    
-    const baseName = `${Date.now()}_${uniqueId}.${fileExt}`;
-    const fileName = userId ? `${userId}/${baseName}` : baseName;
-    
-    // Attempt upload to primary bucket
-    let uploadRes = await client.storage.from(primaryBucket).upload(fileName, fileToUpload, { upsert: true });
-    let targetBucket = primaryBucket;
-
-    // Fallback to 'gallery-images' bucket if primary bucket returns error
-    if (uploadRes.error && primaryBucket !== 'gallery-images') {
-      console.warn(`Storage upload to bucket "${primaryBucket}" failed (${uploadRes.error.message}), trying fallback bucket "gallery-images"...`);
-      const fallbackRes = await client.storage.from('gallery-images').upload(fileName, fileToUpload, { upsert: true });
-      if (!fallbackRes.error) {
-        uploadRes = fallbackRes;
-        targetBucket = 'gallery-images';
-      }
-    }
-
-    if (uploadRes.error) {
-      console.error(`Supabase Storage upload error for file "${file.name}":`, uploadRes.error.message);
-      return { url: '', error: new Error(`Storage upload failed: ${uploadRes.error.message}`) };
-    }
-
-    const { data: { publicUrl } } = client.storage.from(targetBucket).getPublicUrl(fileName);
-    return { url: publicUrl, error: null };
-  } catch (err: any) {
-    console.error('Exception during uploadMedia:', err);
-    return { url: '', error: new Error(err?.message || 'Storage upload failed due to a network or server exception.') };
-  }
+export async function uploadMedia(
+  file: File,
+  type?: string
+): Promise<{ url: string; error: Error | null }> {
+  // Legacy public-bucket uploads are disabled until bucket visibility and moderation
+  // are verified. Official recordings use the dedicated private recording workflow.
+  void file;
+  void type;
+  return {
+    url: '',
+    error: new Error('Legacy media uploads are paused pending storage and moderation verification.')
+  };
 }
 
 export async function uploadAudioFile(
@@ -524,82 +459,16 @@ export async function uploadAudioFile(
   fileName: string,
   options?: AudioValidationOptions
 ): Promise<{ url: string; compressed?: boolean; originalSize?: number; finalSize?: number; error: Error | null }> {
-  // 1. Client-side audio maximum size validation & optional compression
-  const valResult = await validateAndCompressAudio(blob, options);
-  if (valResult.error) {
-    return {
-      url: '',
-      compressed: false,
-      originalSize: valResult.originalSize,
-      finalSize: valResult.compressedSize,
-      error: valResult.error
-    };
-  }
-
-  const processedBlob = valResult.blob;
-  const file = new File([processedBlob], fileName, { type: processedBlob.type || 'audio/webm' });
-  const client = getSupabase();
-
-  if (!client) {
-    return {
-      url: '',
-      compressed: valResult.isCompressed,
-      originalSize: valResult.originalSize,
-      finalSize: valResult.compressedSize,
-      error: new Error('Supabase client unavailable.')
-    };
-  }
-
-  try {
-    const primaryBucket = 'heritage-audio';
-    
-    // Fetch authenticated user id to isolate path
-    const { data: { session } } = await client.auth.getSession();
-    const userId = session?.user?.id;
-    
-    const baseName = `${Date.now()}_${fileName}`;
-    const filePath = userId ? `${userId}/oral-histories/${baseName}` : `oral-histories/${baseName}`;
-    
-    let uploadRes = await client.storage.from(primaryBucket).upload(filePath, file, { upsert: true });
-    let targetBucket: string = primaryBucket;
-
-    if (uploadRes.error && (primaryBucket as string) !== 'gallery-images') {
-      console.warn(`Storage upload to "${primaryBucket}" failed (${uploadRes.error.message}), trying fallback bucket "gallery-images"...`);
-      const fallbackRes = await client.storage.from('gallery-images').upload(filePath, file, { upsert: true });
-      if (!fallbackRes.error) {
-        uploadRes = fallbackRes;
-        targetBucket = 'gallery-images';
-      }
-    }
-
-    if (uploadRes.error) {
-      console.error('Supabase audio storage upload error:', uploadRes.error.message);
-      return {
-        url: '',
-        compressed: valResult.isCompressed,
-        originalSize: valResult.originalSize,
-        finalSize: valResult.compressedSize,
-        error: new Error(`Audio upload failed: ${uploadRes.error.message}`)
-      };
-    }
-
-    const { data: { publicUrl } } = client.storage.from(targetBucket).getPublicUrl(filePath);
-    return {
-      url: publicUrl,
-      compressed: valResult.isCompressed,
-      originalSize: valResult.originalSize,
-      finalSize: valResult.compressedSize,
-      error: null
-    };
-  } catch (err: any) {
-    return {
-      url: '',
-      compressed: valResult.isCompressed,
-      originalSize: valResult.originalSize,
-      finalSize: valResult.compressedSize,
-      error: new Error(err?.message || 'Audio upload encountered an exception.')
-    };
-  }
+  // Legacy heritage-audio/gallery-images upload paths return permanent public URLs.
+  // Do not use them; official recordings go through the private admin-only recorder.
+  void blob;
+  void fileName;
+  void options;
+  return {
+    url: '',
+    compressed: false,
+    error: new Error('Legacy audio uploads are paused. Use the private official-recording workflow.')
+  };
 }
 
 async function emulateFileUpload(file: File): Promise<{ url: string; error: Error | null }> {
