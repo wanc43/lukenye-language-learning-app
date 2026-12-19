@@ -14,7 +14,8 @@ import {
   BarChart2,
   Activity,
   Heart,
-  Home
+  Home,
+  BookOpen
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -56,17 +57,20 @@ export default function Sidebar({
     { id: 'roles', label: isElder ? 'Council Hierarchy' : 'Roles & Permissions', icon: Shield },
     { id: 'content', label: (resolvedRole === 'reporter' || resolvedRole === 'historian') ? 'My Submissions' : (isElder ? 'Chronicled Wisdom' : 'Content'), icon: FileText },
     { id: 'media', label: (resolvedRole === 'reporter' || resolvedRole === 'historian') ? 'My Media' : (isElder ? 'Sacred Media Library' : 'Media Library'), icon: Image },
+    { id: 'learning', label: 'Lukenye Learning', icon: BookOpen },
     { id: 'reports', label: 'Reports', icon: BarChart2 },
     { id: 'activity_logs', label: 'Activity Logs', icon: Activity },
   ];
 
   // Filter based on normalized role
   let navItems = allNavItems;
-  if (resolvedRole === 'admin' || resolvedRole === 'community_leader') {
-    // Admins and Community Leaders see everything except roles, settings, system_health
+  if (resolvedRole === 'admin') {
+    navItems = allNavItems.filter(item => ['dashboard', 'users', 'content', 'media', 'learning', 'reports', 'activity_logs'].includes(item.id));
+  } else if (resolvedRole === 'community_leader') {
     navItems = allNavItems.filter(item => ['dashboard', 'users', 'content', 'media', 'reports', 'activity_logs'].includes(item.id));
-  } else if (resolvedRole === 'reporter' || resolvedRole === 'historian') {
-    // Reporters and Historians see workspace, submissions, media
+  } else if (resolvedRole === 'historian') {
+    navItems = allNavItems.filter(item => ['dashboard', 'content', 'media', 'learning'].includes(item.id));
+  } else if (resolvedRole === 'reporter') {
     navItems = allNavItems.filter(item => ['dashboard', 'content', 'media'].includes(item.id));
   } else if (resolvedRole === 'super_admin') {
     navItems = allNavItems;

@@ -2,7 +2,7 @@ import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
-import { getSupabaseConfig, getSupabase, checkIsAdmin } from './lib/supabaseClient';
+import { getSupabase, checkIsAdmin } from './lib/supabaseClient';
 import { registerOnlineSyncListener } from './lib/syncService';
 
 // Core Layout components
@@ -24,6 +24,7 @@ const Clans = lazy(() => import('./pages/Clans'));
 const Leadership = lazy(() => import('./pages/Leadership'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const Language = lazy(() => import('./pages/Language'));
+const Learn = lazy(() => import('./pages/Learn'));
 const Articles = lazy(() => import('./pages/Articles'));
 const News = lazy(() => import('./pages/News'));
 const Contribute = lazy(() => import('./pages/Contribute'));
@@ -38,6 +39,7 @@ const DashboardView = lazy(() => import('./components/admin/views/DashboardView'
 const UsersView = lazy(() => import('./components/admin/views/UsersView'));
 const RolesView = lazy(() => import('./components/admin/views/RolesView'));
 const ContentView = lazy(() => import('./components/admin/views/ContentView'));
+const LearningManager = lazy(() => import('./components/admin/views/LearningManager'));
 const MediaView = lazy(() => import('./components/admin/views/MediaView'));
 const ReportsView = lazy(() => import('./components/admin/views/ReportsView'));
 const ActivityLogsView = lazy(() => import('./components/admin/views/ActivityLogsView'));
@@ -116,24 +118,38 @@ function ProtectedAdminRoute({
 }) {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
-    
-    if (!user) {
+
+    if (!user?.id) {
+      setIsAdmin(null);
+      setVerifiedUserId(null);
       setCheckingAdmin(false);
       return;
     }
 
-    async function verifyAdmin() {
+    let cancelled = false;
+    setCheckingAdmin(true);
+    setIsAdmin(null);
+
+    const verifyAdmin = async () => {
       const result = await checkIsAdmin(user);
-      setIsAdmin(result);
-      setCheckingAdmin(false);
-    }
-    verifyAdmin();
+      if (!cancelled) {
+        setIsAdmin(result);
+        setVerifiedUserId(user.id);
+        setCheckingAdmin(false);
+      }
+    };
+
+    void verifyAdmin();
+    return () => {
+      cancelled = true;
+    };
   }, [user, isAuthLoading]);
 
-  if (isAuthLoading || checkingAdmin) {
+  if (isAuthLoading || checkingAdmin || (user?.id && (verifiedUserId !== user.id || isAdmin === null))) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center items-center">
         <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
@@ -169,24 +185,38 @@ function PublicLoginRoute({
 }) {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
-    
-    if (!user) {
+
+    if (!user?.id) {
+      setIsAdmin(null);
+      setVerifiedUserId(null);
       setCheckingAdmin(false);
       return;
     }
 
-    async function verifyAdmin() {
+    let cancelled = false;
+    setCheckingAdmin(true);
+    setIsAdmin(null);
+
+    const verifyAdmin = async () => {
       const result = await checkIsAdmin(user);
-      setIsAdmin(result);
-      setCheckingAdmin(false);
-    }
-    verifyAdmin();
+      if (!cancelled) {
+        setIsAdmin(result);
+        setVerifiedUserId(user.id);
+        setCheckingAdmin(false);
+      }
+    };
+
+    void verifyAdmin();
+    return () => {
+      cancelled = true;
+    };
   }, [user, isAuthLoading]);
 
-  if (isAuthLoading || checkingAdmin) {
+  if (isAuthLoading || checkingAdmin || (user?.id && (verifiedUserId !== user.id || isAdmin === null))) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center items-center">
         <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
@@ -218,12 +248,18 @@ function DashboardApp({ user, userRole, onLogout }: { user: any; userRole: any; 
 
   const getAllowedTabs = (role: string) => {
     if (role === 'super_admin') {
-      return ['dashboard', 'users', 'roles', 'content', 'media', 'reports', 'activity_logs', 'settings', 'system_health'];
+      return ['dashboard', 'users', 'roles', 'content', 'media', 'learning', 'reports', 'activity_logs', 'settings', 'system_health'];
     }
-    if (role === 'admin' || role === 'community_leader') {
+    if (role === 'admin') {
+      return ['dashboard', 'users', 'content', 'media', 'learning', 'reports', 'activity_logs'];
+    }
+    if (role === 'community_leader') {
       return ['dashboard', 'users', 'content', 'media', 'reports', 'activity_logs'];
     }
-    if (role === 'reporter' || role === 'historian') {
+    if (role === 'historian') {
+      return ['dashboard', 'content', 'media', 'learning'];
+    }
+    if (role === 'reporter') {
       return ['dashboard', 'content', 'media'];
     }
     return ['dashboard'];
@@ -264,6 +300,8 @@ function DashboardApp({ user, userRole, onLogout }: { user: any; userRole: any; 
         return <ContentView userRole={resolvedRole} />;
       case 'media':
         return <MediaView />;
+      case 'learning':
+        return <LearningManager userRole={resolvedRole} />;
       case 'reports':
         return <ReportsView />;
       case 'activity_logs':
@@ -335,16 +373,7 @@ export default function App() {
         return;
       }
       try {
-        const { isConfigured } = getSupabaseConfig();
-        const email = user.email?.toLowerCase() || '';
-
-        // Unified Elder role override for testing & design review
-        if (email === 'superadmin@bakenye.com' || email === 'wanchaaaron@gmail.com' || email === 'aaronwancha@gmail.com') {
-          setAppUserRole('super_admin');
-          return;
-        }
-
-        // Real Supabase mode: STRICTLY query database profiles table, never use hardcoded emails or user_metadata for authorization
+        // Resolve privileges only from the authenticated user's active database profile.
         const client = getSupabase();
         let rawRole = 'customer';
         if (client) {
@@ -356,8 +385,6 @@ export default function App() {
           if (!error && data?.role) {
             rawRole = data.role;
           }
-        } else {
-          rawRole = user.app_metadata?.role || 'customer';
         }
         
         if (rawRole === 'super_admin') {
@@ -446,6 +473,9 @@ export default function App() {
               <Route path="/leadership" element={<Leadership />} />
               <Route path="/gallery" element={<Gallery />} />
               <Route path="/language" element={<Language />} />
+              <Route path="/learn" element={<Learn />} />
+              <Route path="/learn/:courseSlug" element={<Learn />} />
+              <Route path="/learn/:courseSlug/:lessonSlug" element={<Learn />} />
               <Route path="/articles" element={<Articles />} />
               <Route path="/articles/:id" element={<Articles />} />
               <Route path="/news" element={<News />} />

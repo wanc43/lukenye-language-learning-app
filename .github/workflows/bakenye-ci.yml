@@ -1,0 +1,228 @@
+name: Bakenye CI
+
+on:
+  pull_request:
+    branches: [main, feat/learning-learner-experience]
+    paths:
+      - "src/**"
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "vite.config.ts"
+      - ".github/workflows/bakenye-ci.yml"
+      - "tests/**"
+      - "playwright.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bakenye-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database-security:
+    name: Learning migrations and RLS security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bakenye_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bakenye_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bakenye_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Bootstrap isolated Supabase Auth and profile contract
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/learning_bootstrap.sql
+      - name: Apply learning migrations in timestamp order
+        run: |
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Test RLS, editor authorization, scoring, XP, and report privacy
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/learning_engine_security.sql
+
+  local-supabase:
+    name: Full local Supabase Auth and Data API smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start disposable local Supabase stack without auto-applying app migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bakenye-migrations"
+          shopt -s nullglob
+          migrations=(supabase/migrations/*.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "Expected learning migrations were not found."
+            exit 1
+          fi
+          mv "${migrations[@]}" "$RUNNER_TEMP/bakenye-migrations/"
+          restore_migrations() {
+            shopt -s nullglob
+            staged=("$RUNNER_TEMP"/bakenye-migrations/*.sql)
+            if [ "${#staged[@]}" -gt 0 ]; then
+              mv "${staged[@]}" supabase/migrations/
+            fi
+          }
+          trap restore_migrations EXIT
+          supabase start --exclude realtime,storage,functions,studio,mail,analytics,pooler
+          restore_migrations
+          trap - EXIT
+      - name: Bootstrap minimal existing-profile contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/local_supabase_bootstrap.sql
+      - name: Apply learning migrations to local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration to local Supabase"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Exercise real Auth JWT, RLS, scoring RPC, and learner progress
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          bash supabase/tests/local_supabase_api_smoke.sh
+      - name: Verify real Auth service, public Data API, and private-schema exclusion
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          curl --fail --silent --show-error "$API_URL/auth/v1/health" >/dev/null
+          public_status="$(curl --silent --output /tmp/public-api.json --write-out '%{http_code}' \
+            "$API_URL/rest/v1/learning_courses?select=id" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY")"
+          test "$public_status" = "200"
+          private_status="$(curl --silent --output /tmp/private-api.json --write-out '%{http_code}' \
+            "$API_URL/rest/v1/rpc/is_learning_editor" \
+            -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+            -H "Accept-Profile: bakenye_learning_private")"
+          if [ "$private_status" = "200" ]; then
+            echo "Private learning schema unexpectedly exposed through PostgREST."
+            cat /tmp/private-api.json
+            exit 1
+          fi
+          echo "Auth health passed; public learning API returned HTTP $public_status; private schema request rejected with HTTP $private_status."
+  validate:
+    name: TypeScript and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Apply non-breaking dependency security updates
+        run: |
+          npm audit fix --package-lock-only || true
+          npm audit fix || true
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Dependency vulnerability audit
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:(v.via || []).map(x => typeof x === 'string' ? x : ({title:x.title,url:x.url,range:x.range}))})); console.log('Totals:', JSON.stringify(a.metadata?.vulnerabilities || {}))"
+          npm audit --audit-level=high
+      - name: Type-check
+        run: npm run lint
+      - name: Build production bundle
+        run: npm run build
+      - name: Upload reviewed dependency lockfile
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bakenye-remediated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+      - name: Commit tested dependency lockfile to this PR
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          cp package-lock.json "$RUNNER_TEMP/package-lock.json"
+          git fetch origin "$PR_HEAD_REF"
+          git reset --hard FETCH_HEAD
+          cp "$RUNNER_TEMP/package-lock.json" package-lock.json
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency lockfile changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: apply non-breaking dependency security updates"
+          git push origin "HEAD:$PR_HEAD_REF"
+
+  browser-smoke:
+    name: Browser learner and sign-in smoke tests
+    runs-on: ubuntu-24.04
+    needs: validate
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build with synthetic browser-test Supabase configuration
+        env:
+          VITE_SUPABASE_URL: https://bakenye-e2e.supabase.co
+          VITE_SUPABASE_ANON_KEY: bakenye-e2e-anon-key
+        run: npm run build
+      - name: Install temporary Playwright test runner
+        run: npm install --no-save --no-package-lock @playwright/test@1.58.2
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile browser smoke tests
+        run: npx playwright test
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bakenye-playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
