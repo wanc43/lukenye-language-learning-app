@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bakenye/services/learning_repository.dart';
 import 'package:bakenye/main.dart';
 
 void main() {
@@ -99,4 +100,29 @@ void main() {
     final stored = await SharedPreferences.getInstance();
     expect(stored.getStringList('bakenye.completed_lessons'),
         contains('welcome-to-bakenye'));
+  });
+
+  test('learning repository models map the established database contract', () {
+    final progress = MobileLearningProgress.fromMap({
+      'lesson_id': 'lesson-1',
+      'best_score': 80,
+      'attempts_count': 2,
+      'xp_earned': 10,
+      'completed_at': '2026-12-19T09:00:00Z',
+    });
+    final result = MobileLearningAttemptResult.fromMap({
+      'score': 80,
+      'correct_count': 4,
+      'question_count': 5,
+      'passed': true,
+      'xp_awarded': 10,
+    });
+
+    expect(progress.lessonId, 'lesson-1');
+    expect(progress.bestScore, 80);
+    expect(progress.attemptsCount, 2);
+    expect(progress.xpEarned, 10);
+    expect(progress.completedAt, isNotNull);
+    expect(result.passed, isTrue);
+    expect(result.xpAwarded, 10);
   });
