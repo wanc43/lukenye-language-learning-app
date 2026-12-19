@@ -116,4 +116,49 @@ void main() {
     expect(exercise.options.first.label, 'Option A');
     expect(exercise.points, 2);
   });
+
+  test('lesson submission requires an answer for every exercise', () {
+    final exercises = [
+      MobileLearningExercise.fromMap({
+        'id': 'exercise-1',
+        'lesson_id': 'lesson-1',
+        'exercise_order': 1,
+        'exercise_type': 'multiple_choice',
+        'prompt': 'Question one',
+        'options': [
+          {'id': 'a', 'label': 'A'},
+          {'id': 'b', 'label': 'B'},
+        ],
+        'explanation': '',
+        'points': 1,
+      }),
+      MobileLearningExercise.fromMap({
+        'id': 'exercise-2',
+        'lesson_id': 'lesson-1',
+        'exercise_order': 2,
+        'exercise_type': 'true_false',
+        'prompt': 'Question two',
+        'options': [
+          {'id': 'true', 'label': 'True'},
+          {'id': 'false', 'label': 'False'},
+        ],
+        'explanation': '',
+        'points': 1,
+      }),
+    ];
+
+    expect(
+      LearningRepository.hasCompleteAnswers(exercises, {'exercise-1': 'a'}),
+      isFalse,
+    );
+    expect(
+      LearningRepository.hasCompleteAnswers(
+        exercises,
+        {'exercise-1': 'a', 'exercise-2': 'false'},
+      ),
+      isTrue,
+    );
+    expect(LearningRepository.hasCompleteAnswers([], {}), isFalse);
+  });
+
 }
