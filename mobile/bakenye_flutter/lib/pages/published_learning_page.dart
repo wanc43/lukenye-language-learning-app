@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/learning_repository.dart';
+import 'learning_dashboard_page.dart';
 
 class PublishedLearningPage extends StatefulWidget {
   const PublishedLearningPage({super.key});
@@ -34,6 +35,21 @@ class _PublishedLearningPageState extends State<PublishedLearningPage> {
           const Text('Courses published by the Bakenye learning team.',
               style: TextStyle(color: Color(0xFF667085))),
           const SizedBox(height: 16),
+          if (Supabase.instance.client.auth.currentUser != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => LearningDashboardPage(
+                      repository: _repository,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.insights_rounded),
+                label: const Text('Your progress'),
+              ),
+            ),
           FutureBuilder<List<MobileLearningCourse>>(
             future: _courses,
             builder: (context, snapshot) {
