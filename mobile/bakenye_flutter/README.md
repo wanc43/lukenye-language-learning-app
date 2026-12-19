@@ -15,6 +15,7 @@ Install Flutter stable, then run:
 
 ```sh
 cd mobile/bakenye_flutter
+flutter create --platforms=android --org org.bakenye --project-name bakenye --no-pub .
 flutter pub get
 flutter analyze
 flutter test
