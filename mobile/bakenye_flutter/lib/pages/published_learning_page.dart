@@ -35,21 +35,28 @@ class _PublishedLearningPageState extends State<PublishedLearningPage> {
           const Text('Courses published by the Bakenye learning team.',
               style: TextStyle(color: Color(0xFF667085))),
           const SizedBox(height: 16),
-          if (Supabase.instance.client.auth.currentUser != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => LearningDashboardPage(
-                      repository: _repository,
+          StreamBuilder<AuthState>(
+            stream: Supabase.instance.client.auth.onAuthStateChange,
+            builder: (context, snapshot) {
+              if (Supabase.instance.client.auth.currentUser == null) {
+                return const SizedBox.shrink();
+              }
+              return Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LearningDashboardPage(
+                        repository: _repository,
+                      ),
                     ),
                   ),
+                  icon: const Icon(Icons.insights_rounded),
+                  label: const Text('Your progress'),
                 ),
-                icon: const Icon(Icons.insights_rounded),
-                label: const Text('Your progress'),
-              ),
-            ),
+              );
+            },
+          ),
           FutureBuilder<List<MobileLearningCourse>>(
             future: _courses,
             builder: (context, snapshot) {
