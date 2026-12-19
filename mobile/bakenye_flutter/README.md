@@ -1,16 +1,22 @@
 # Bakenye Android MVP
 
-This is a new Flutter application, kept separate from the existing React web app.
+This is a native Flutter Android application, kept separate from the existing React web app.
 
-## Current scope
+## Current mobile scope
 
-- Native Android app shell and bottom navigation.
 - Home, Learn, Heritage and Profile sections.
-- Optional Supabase initialization through compile-time public credentials.
-- Email/password sign-up, sign-in and sign-out when Supabase is configured.
-- Mobile adapter for the existing Bakenye learning tables and server-side `submit_learning_attempt` RPC.
-- Device-local progress storage foundation; the current preview lesson does not write completion records.
+- Guest browsing of published courses and lessons.
+- Email/password sign-up, sign-in and sign-out when Bakenye Supabase public credentials are configured.
+- Published learning catalogue, lesson content and supported multiple-choice / true-false exercises.
+- Server-authoritative exercise scoring, completion and XP; the client never fetches answer keys.
+- Learner progress dashboard with server-calculated streaks using the Kampala calendar.
+- Idempotent attempt submission through `submit_learning_attempt_idempotent`.
+- Local persistence of unconfirmed submissions so retries after app restarts reuse the same request ID.
 - No fabricated Lukenye vocabulary, translations or recordings.
+
+## Offline behaviour
+
+This is not full offline learning. Published lessons and exercises are fetched from Supabase, and submissions require connectivity. The app only stores an unconfirmed submission locally so it can be retried safely when connectivity returns. It does not score or complete lessons offline.
 
 ## Build locally
 
@@ -25,7 +31,7 @@ flutter test
 flutter build apk --debug
 ```
 
-To enable the Supabase client in a build, pass the public project URL and anon/publishable key:
+To enable the Supabase client in a build, pass the Bakenye project's public URL and anon/publishable key:
 
 ```sh
 flutter build apk --debug \
@@ -33,8 +39,16 @@ flutter build apk --debug \
   --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
 ```
 
-Never put a Supabase service-role key in the mobile app.
+Never put a Supabase service-role key in the mobile app. Do not use Scholink credentials for Bakenye.
 
-The mobile repository adapter follows the existing learning-engine contract (`learning_courses`, `learning_lessons`, `learning_progress`, and `submit_learning_attempt`). The mobile app does not create or alter database tables. Cloud progress requires the learning-engine migrations to be deployed to the configured Bakenye project and tested with real learner accounts. The mobile app never reads answer keys or scores exercises locally.
+## Backend contract
 
-The first CI APK is a debug/test artifact. It is not a signed Play Store release and must be installed and tested on a real Android device before being called ready.
+The mobile adapter reads published records from `learning_courses`, `learning_lessons`, `learning_exercises`, and the signed-in learner's `learning_progress`. Attempts are sent through `submit_learning_attempt_idempotent`; the existing two-argument `submit_learning_attempt` remains available for the web client. Streaks are read from `get_my_learning_streak`.
+
+The mobile app does not create or alter database tables. The relevant migrations must be deployed to a dedicated Bakenye Supabase project before cloud learning can work. No production migration or deployment is performed by this repository's Android build.
+
+## Verification and release limitations
+
+The CI debug APK is a test artifact, not a signed production release. CI analysis, widget tests and APK compilation do not prove physical-device compatibility, production backend integration, account recovery, accessibility, or Play Store readiness. Install and test on supported physical Android devices and complete the release checklist before distribution.
+
+Authentic Lukenye words, meanings, examples and pronunciation recordings must come from knowledgeable Bakenye speakers and be reviewed before publication. Do not invent language material.
