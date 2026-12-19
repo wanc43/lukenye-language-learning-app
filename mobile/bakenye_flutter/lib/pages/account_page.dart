@@ -199,7 +199,7 @@ class _AccountPageState extends State<AccountPage> {
 }
 
 class _BackendNotice extends StatelessWidget {
-  const _BackendNotice({this.message = 'Account sign-in is not connected yet. Your learning progress is saved locally on this device. Cloud sync will be enabled after the Bakenye Supabase project and security policies are configured.'});
+  const _BackendNotice({this.message = 'Guest browsing is available. Account sign-in is disabled until the app receives Bakenye Supabase public credentials. The local progress store is prepared; lesson-level tracking is not active in this preview.'});
 
   final String message;
 
