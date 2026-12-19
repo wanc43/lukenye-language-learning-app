@@ -189,13 +189,245 @@ class LearningPage extends StatelessWidget {
   const LearningPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-        icon: Icons.school_rounded,
-        title: 'Learn Lukenye',
-        description:
-            'The course catalogue will be connected to approved lessons. '
-            'Authentic words, meanings and pronunciation will be supplied '
-            'and reviewed before publication.',
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        children: [
+          const _SectionHeading(title: 'Learn Lukenye'),
+          const SizedBox(height: 6),
+          const Text('Choose a course and learn at your own pace.',
+              style: TextStyle(color: Color(0xFF667085))),
+          const SizedBox(height: 16),
+          _CourseCard(
+            title: 'Lukenye foundations',
+            subtitle: 'A guided starting point for new learners.',
+            lessons: '2 lessons · Beginner',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const CoursePage(),
+            )),
+          ),
+          const SizedBox(height: 14),
+          const _InfoNote(
+            text: 'Browse lessons without an account. Sign-in will only be '
+                'required when you want to save and sync progress.',
+          ),
+        ],
+      );
+}
+
+class CoursePage extends StatelessWidget {
+  const CoursePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Lukenye foundations')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF142B45),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('BEGINNER', style: TextStyle(
+                      color: Color(0xFFD6A84F), fontWeight: FontWeight.bold)),
+                  SizedBox(height: 10),
+                  Text('Lukenye foundations', style: TextStyle(
+                      color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                  SizedBox(height: 8),
+                  Text('A guided course for your Lukenye learning journey.',
+                      style: TextStyle(color: Colors.white70)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const _SectionHeading(title: 'UNIT 1 · GETTING STARTED'),
+            const SizedBox(height: 10),
+            _LessonTile(
+              title: 'Welcome to Bakenye',
+              subtitle: '2 min · How lessons are prepared',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const LessonPage(),
+              )),
+            ),
+            const SizedBox(height: 18),
+            const _SectionHeading(title: 'UNIT 2 · LANGUAGE LESSONS'),
+            const SizedBox(height: 10),
+            const _LessonTile(
+              title: 'First Lukenye words',
+              subtitle: 'Coming soon · Verified content pending',
+              enabled: false,
+            ),
+          ],
+        ),
+      );
+}
+
+class LessonPage extends StatefulWidget {
+  const LessonPage({super.key});
+
+  @override
+  State<LessonPage> createState() => _LessonPageState();
+}
+
+class _LessonPageState extends State<LessonPage> {
+  int? selected;
+  bool submitted = false;
+  final options = const [
+    'The app guesses the words',
+    'Knowledgeable speakers supply and review it',
+    'It is copied from an unrelated language',
+    'It is published without review',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Lesson')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const _InfoNote(
+              text: 'PRODUCT PREVIEW · This is demonstration content, not an '
+                  'official Lukenye language lesson.',
+            ),
+            const SizedBox(height: 16),
+            const Text('Welcome to Bakenye',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold,
+                    color: Color(0xFF142B45))),
+            const SizedBox(height: 12),
+            const Text(
+              'Bakenye is being built to preserve and teach Lukenye. Language '
+              'lessons will use words, meanings, examples and pronunciation '
+              'supplied by knowledgeable Bakenye speakers and reviewed before '
+              'publication.\n\nThis preview explains the content standard; it '
+              'does not teach Lukenye vocabulary. Authentic language material '
+              'will replace preview content after verification.',
+              style: TextStyle(fontSize: 16, height: 1.6),
+            ),
+            const SizedBox(height: 24),
+            const _SectionHeading(title: 'Quick check'),
+            const SizedBox(height: 8),
+            const Text(
+              'What must happen before Lukenye teaching material is published?',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < options.length; i++)
+              Card(
+                elevation: 0,
+                child: RadioListTile<int>(
+                  value: i,
+                  groupValue: selected,
+                  onChanged: submitted ? null : (value) =>
+                      setState(() => selected = value),
+                  title: Text(options[i]),
+                ),
+              ),
+            if (submitted)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  selected == 1
+                      ? 'Correct. Only authentic, reviewed language material will be published.'
+                      : 'Not quite. Bakenye will only publish authentic material supplied and reviewed by knowledgeable speakers.',
+                  style: const TextStyle(height: 1.5),
+                ),
+              ),
+            FilledButton(
+              onPressed: selected == null || submitted
+                  ? null
+                  : () => setState(() => submitted = true),
+              child: Text(submitted ? 'Answer checked' : 'Check answer'),
+            ),
+          ],
+        ),
+      );
+}
+
+class _CourseCard extends StatelessWidget {
+  const _CourseCard({
+    required this.title,
+    required this.subtitle,
+    required this.lessons,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String lessons;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFE8EBF0)),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(16),
+          leading: const CircleAvatar(
+            child: Icon(Icons.translate_rounded, color: Color(0xFF142B45)),
+          ),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text('$subtitle\n$lessons'),
+          ),
+          isThreeLine: true,
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        ),
+      );
+}
+
+class _LessonTile extends StatelessWidget {
+  const _LessonTile({
+    required this.title,
+    required this.subtitle,
+    this.enabled = true,
+    this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        child: ListTile(
+          leading: Icon(
+            enabled ? Icons.play_circle_outline_rounded : Icons.lock_clock_outlined,
+            color: const Color(0xFF142B45),
+          ),
+          title: Text(title),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: enabled ? onTap : null,
+        ),
+      );
+}
+
+class _InfoNote extends StatelessWidget {
+  const _InfoNote({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7E8),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFF1E2C4)),
+        ),
+        child: Text(text,
+            style: const TextStyle(color: Color(0xFF604B2B), height: 1.45)),
       );
 }
 
