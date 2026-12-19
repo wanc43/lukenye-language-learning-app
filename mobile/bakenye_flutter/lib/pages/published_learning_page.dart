@@ -237,6 +237,10 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
   }
 
   Future<void> _submit(List<MobileLearningExercise> exercises) async {
+    if (!LearningRepository.hasCompleteAnswers(exercises, _answers)) {
+      setState(() => _message = 'Answer every question before submitting.');
+      return;
+    }
     if (Supabase.instance.client.auth.currentUser == null) {
       setState(() => _message =
           'Sign in from the Profile tab before submitting an exercise. Your lesson remains available to browse.');
