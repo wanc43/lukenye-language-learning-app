@@ -97,5 +97,23 @@ void main() {
     expect(progress.completedAt, isNotNull);
     expect(result.passed, isTrue);
     expect(result.xpAwarded, 10);
+
+    final exercise = MobileLearningExercise.fromMap({
+      'id': 'exercise-1',
+      'lesson_id': 'lesson-1',
+      'exercise_order': 1,
+      'exercise_type': 'multiple_choice',
+      'prompt': 'Choose the verified answer',
+      'options': [
+        {'id': 'a', 'label': 'Option A'},
+        {'id': 'b', 'label': 'Option B'},
+      ],
+      'explanation': 'Reviewed explanation',
+      'points': 2,
+    });
+    expect(exercise.id, 'exercise-1');
+    expect(exercise.options.map((option) => option.id), ['a', 'b']);
+    expect(exercise.options.first.label, 'Option A');
+    expect(exercise.points, 2);
   });
 }
