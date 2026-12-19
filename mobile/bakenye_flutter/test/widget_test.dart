@@ -42,7 +42,9 @@ void main() {
     await tester.tap(find.text('Welcome to Bakenye'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Knowledgeable speakers supply and review it'));
+    final correctOption = find.text('Knowledgeable speakers supply and review it');
+    await tester.ensureVisible(correctOption);
+    await tester.tap(correctOption);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check answer'));
     await tester.pumpAndSettle();
