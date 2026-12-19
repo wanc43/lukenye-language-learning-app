@@ -24,6 +24,7 @@ class _LearningDashboardPageState extends State<LearningDashboardPage> {
   Future<_DashboardData> _load() async {
     final courses = await widget.repository.getPublishedCourses();
     final progress = await widget.repository.getMyProgress();
+    final streak = await widget.repository.getMyStreak();
     final lessonsByCourse = <String, List<MobileLearningLesson>>{};
     for (final course in courses) {
       lessonsByCourse[course.id] =
@@ -33,6 +34,7 @@ class _LearningDashboardPageState extends State<LearningDashboardPage> {
       courses: courses,
       lessonsByCourse: lessonsByCourse,
       progressByLesson: {for (final item in progress) item.lessonId: item},
+      streak: streak,
     );
   }
 
@@ -123,6 +125,8 @@ class _LearningDashboardPageState extends State<LearningDashboardPage> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _StreakCard(streak: data.streak),
                     const SizedBox(height: 24),
                     const Text('Course progress',
                         style: TextStyle(
@@ -158,11 +162,59 @@ class _DashboardData {
     required this.courses,
     required this.lessonsByCourse,
     required this.progressByLesson,
+    required this.streak,
   });
 
   final List<MobileLearningCourse> courses;
   final Map<String, List<MobileLearningLesson>> lessonsByCourse;
   final Map<String, MobileLearningProgress> progressByLesson;
+  final MobileLearningStreak streak;
+}
+
+class _StreakCard extends StatelessWidget {
+  const _StreakCard({required this.streak});
+
+  final MobileLearningStreak streak;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              const Icon(Icons.local_fire_department_rounded,
+                  size: 34, color: Color(0xFFD6A84F)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${streak.currentStreak} day learning streak',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      streak.currentStreak == 0
+                          ? 'Submit a lesson exercise today to start a streak.'
+                          : 'Longest streak: ${streak.longestStreak} days',
+                      style: const TextStyle(
+                          color: Color(0xFF667085), fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'A learning day is counted when you submit an exercise. Days follow Uganda time.',
+                      style: TextStyle(
+                          color: Color(0xFF667085), fontSize: 11, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Metric extends StatelessWidget {
