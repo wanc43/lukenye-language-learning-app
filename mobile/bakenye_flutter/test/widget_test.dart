@@ -161,4 +161,19 @@ void main() {
     expect(LearningRepository.hasCompleteAnswers([], {}), isFalse);
   });
 
+
+  test('server learning streak response maps without client-side calculation', () {
+    final streak = MobileLearningStreak.fromMap({
+      'current_streak': 3,
+      'longest_streak': 8,
+      'active_today': true,
+      'last_active_date': '2026-12-19',
+    });
+
+    expect(streak.currentStreak, 3);
+    expect(streak.longestStreak, 8);
+    expect(streak.activeToday, isTrue);
+    expect(streak.lastActiveDate, DateTime(2026, 12, 19));
+  });
+
 }
