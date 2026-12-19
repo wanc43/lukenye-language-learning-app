@@ -43,7 +43,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final correctOption = find.text('Knowledgeable speakers supply and review it');
-    await tester.ensureVisible(correctOption);
+    await tester.scrollUntilVisible(
+      correctOption,
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(correctOption);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check answer'));
