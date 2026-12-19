@@ -227,6 +227,7 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
   late Future<List<MobileLearningExercise>> _exercises;
   final Map<String, String> _answers = {};
   bool _submitting = false;
+  String? _pendingRequestId;
   MobileLearningAttemptResult? _result;
   String? _message;
 
@@ -251,11 +252,18 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
       _message = null;
     });
     try {
+      _pendingRequestId ??= LearningRepository.createRequestId();
       final result = await widget.repository.submitAttempt(
         lessonId: widget.lesson.id,
         answersByExerciseId: Map<String, dynamic>.from(_answers),
+        requestId: _pendingRequestId!,
       );
-      if (mounted) setState(() => _result = result);
+      if (mounted) {
+        setState(() {
+          _result = result;
+          _pendingRequestId = null;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _message =
