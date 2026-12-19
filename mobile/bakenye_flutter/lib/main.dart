@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'pages/account_page.dart';
+import 'pages/published_learning_page.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -191,6 +192,18 @@ class LearningPage extends StatelessWidget {
   const LearningPage({super.key});
 
   @override
+  Widget build(BuildContext context) {
+    if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
+      return const PublishedLearningPage();
+    }
+    return const _PreviewLearningPage();
+  }
+}
+
+class _PreviewLearningPage extends StatelessWidget {
+  const _PreviewLearningPage();
+
+  @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
@@ -209,8 +222,7 @@ class LearningPage extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const _InfoNote(
-            text: 'Browse lessons without an account. Sign-in will only be '
-                'required when you want to save and sync progress.',
+            text: 'PRODUCT PREVIEW · These sample screens are demonstration content, not published Lukenye lessons. Browse without an account; sign-in is required to save and sync progress.',
           ),
         ],
       );
