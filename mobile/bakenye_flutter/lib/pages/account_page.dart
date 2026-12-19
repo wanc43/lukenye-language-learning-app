@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/learning_progress.dart';
+import '../services/learning_repository.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, required this.supabaseConfigured});
@@ -115,6 +116,32 @@ class _AccountPageState extends State<AccountPage> {
                     Text('Signed in as ${user.email ?? 'Bakenye learner'}',
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 12),
+                    FutureBuilder<List<MobileLearningProgress>>(
+                      future: LearningRepository(Supabase.instance.client).getMyProgress(),
+                      builder: (context, progressSnapshot) {
+                        if (progressSnapshot.connectionState == ConnectionState.waiting) {
+                          return const ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('Cloud progress'),
+                            subtitle: Text('Loading your synced progress…'),
+                          );
+                        }
+                        if (progressSnapshot.hasError) {
+                          return const _BackendNotice(
+                            message: 'You are signed in, but cloud progress is unavailable. The learning database may not yet be deployed to this Supabase project.',
+                          );
+                        }
+                        final progress = progressSnapshot.data ?? const <MobileLearningProgress>[];
+                        final completed = progress.where((item) => item.completedAt != null).length;
+                        final xp = progress.fold<int>(0, (total, item) => total + item.xpEarned);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Synced learning progress'),
+                          subtitle: Text('$completed lessons completed · $xp XP earned'),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: _busy ? null : _signOut,
                       child: Text(_busy ? 'Please wait…' : 'Sign out'),
@@ -172,7 +199,9 @@ class _AccountPageState extends State<AccountPage> {
 }
 
 class _BackendNotice extends StatelessWidget {
-  const _BackendNotice();
+  const _BackendNotice({this.message = 'Account sign-in is not connected yet. Your learning progress is saved locally on this device. Cloud sync will be enabled after the Bakenye Supabase project and security policies are configured.'});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -183,7 +212,7 @@ class _BackendNotice extends StatelessWidget {
       border: Border.all(color: const Color(0xFFF1E2C4)),
     ),
     child: const Text(
-      'Account sign-in is not connected yet. Your learning progress is saved locally on this device. Cloud sync will be enabled after the Bakenye Supabase project and security policies are configured.',
+      message,
       style: TextStyle(color: Color(0xFF604B2B), height: 1.5),
     ),
   );
