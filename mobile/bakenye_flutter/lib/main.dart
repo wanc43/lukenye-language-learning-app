@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'pages/account_page.dart';
-import 'services/learning_progress.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -279,22 +278,8 @@ class LessonPage extends StatefulWidget {
 class _LessonPageState extends State<LessonPage> {
   int? selected;
   bool submitted = false;
-  bool _savedAsCompleted = false;
-
-  @override
-  void initState() {
-    super.initState();
-    LearningProgress.isCompleted('welcome-to-bakenye').then((completed) {
-      if (mounted) setState(() => _savedAsCompleted = completed);
-    });
-  }
-
   Future<void> _submitAnswer() async {
     setState(() => submitted = true);
-    if (selected == 1) {
-      await LearningProgress.markCompleted('welcome-to-bakenye');
-      if (mounted) setState(() => _savedAsCompleted = true);
-    }
   }
   final options = const [
     'The app guesses the words',
@@ -328,10 +313,6 @@ class _LessonPageState extends State<LessonPage> {
               style: TextStyle(fontSize: 16, height: 1.6),
             ),
             const SizedBox(height: 24),
-            if (_savedAsCompleted) ...[
-              const _InfoNote(text: 'Lesson completed and saved on this device.'),
-              const SizedBox(height: 16),
-            ],
             const _SectionHeading(title: 'Quick check'),
             const SizedBox(height: 8),
             const Text(
