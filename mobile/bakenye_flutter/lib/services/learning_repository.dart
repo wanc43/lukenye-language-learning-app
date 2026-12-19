@@ -33,6 +33,8 @@ class MobileLearningLesson {
     required this.title,
     required this.summary,
     required this.order,
+    required this.estimatedMinutes,
+    required this.xpReward,
     required this.content,
   });
 
@@ -42,6 +44,8 @@ class MobileLearningLesson {
   final String title;
   final String summary;
   final int order;
+  final int estimatedMinutes;
+  final int xpReward;
   final List<Map<String, dynamic>> content;
 
   factory MobileLearningLesson.fromMap(Map<String, dynamic> map) =>
@@ -52,9 +56,63 @@ class MobileLearningLesson {
         title: map['title'] as String,
         summary: (map['summary'] as String?) ?? '',
         order: (map['lesson_order'] as num).toInt(),
+        estimatedMinutes: (map['estimated_minutes'] as num?)?.toInt() ?? 5,
+        xpReward: (map['xp_reward'] as num?)?.toInt() ?? 0,
         content: (map['content'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
+            .whereType<Map>()
+            .map((block) => Map<String, dynamic>.from(block))
             .toList(growable: false),
+      );
+}
+
+class MobileLearningExerciseOption {
+  const MobileLearningExerciseOption({required this.id, required this.label});
+
+  final String id;
+  final String label;
+
+  factory MobileLearningExerciseOption.fromMap(Map<String, dynamic> map) =>
+      MobileLearningExerciseOption(
+        id: map['id'] as String,
+        label: map['label'] as String,
+      );
+}
+
+class MobileLearningExercise {
+  const MobileLearningExercise({
+    required this.id,
+    required this.lessonId,
+    required this.order,
+    required this.type,
+    required this.prompt,
+    required this.options,
+    required this.explanation,
+    required this.points,
+  });
+
+  final String id;
+  final String lessonId;
+  final int order;
+  final String type;
+  final String prompt;
+  final List<MobileLearningExerciseOption> options;
+  final String explanation;
+  final int points;
+
+  factory MobileLearningExercise.fromMap(Map<String, dynamic> map) =>
+      MobileLearningExercise(
+        id: map['id'] as String,
+        lessonId: map['lesson_id'] as String,
+        order: (map['exercise_order'] as num).toInt(),
+        type: map['exercise_type'] as String,
+        prompt: map['prompt'] as String,
+        options: (map['options'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((option) => MobileLearningExerciseOption.fromMap(
+                Map<String, dynamic>.from(option)))
+            .toList(growable: false),
+        explanation: (map['explanation'] as String?) ?? '',
+        points: (map['points'] as num?)?.toInt() ?? 1,
       );
 }
 
@@ -110,7 +168,7 @@ class MobileLearningAttemptResult {
       );
 }
 
-/// Mobile adapter for the existing Bakenye learning-engine contract.
+/// Mobile adapter for the Bakenye learning-engine contract.
 /// Answer keys are never selected by the client; scoring stays server-side.
 class LearningRepository {
   LearningRepository(this._client);
@@ -132,12 +190,24 @@ class LearningRepository {
   Future<List<MobileLearningLesson>> getPublishedLessons(String courseId) async {
     final rows = await _client
         .from('learning_lessons')
-        .select('id, course_id, slug, title, summary, lesson_order, content')
+        .select('id, course_id, slug, title, summary, lesson_order, estimated_minutes, xp_reward, content')
         .eq('course_id', courseId)
         .eq('status', 'published')
         .order('lesson_order');
     return rows
         .map((row) => MobileLearningLesson.fromMap(row))
+        .toList(growable: false);
+  }
+
+  Future<List<MobileLearningExercise>> getPublishedExercises(
+      String lessonId) async {
+    final rows = await _client
+        .from('learning_exercises')
+        .select('id, lesson_id, exercise_order, exercise_type, prompt, options, explanation, points')
+        .eq('lesson_id', lessonId)
+        .order('exercise_order');
+    return rows
+        .map((row) => MobileLearningExercise.fromMap(row))
         .toList(growable: false);
   }
 
