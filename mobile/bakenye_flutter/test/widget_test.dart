@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bakenye/main.dart';
 import 'package:bakenye/services/learning_repository.dart';
+import 'package:bakenye/services/pending_learning_attempt_store.dart';
 
 void main() {
   setUp(() {
@@ -187,6 +188,42 @@ void main() {
     expect(uuidPattern.hasMatch(first), isTrue);
     expect(uuidPattern.hasMatch(second), isTrue);
     expect(first, isNot(second));
+  });
+
+
+  test('pending submissions survive reload and can be cleared per learner', () async {
+    await PendingLearningAttemptStore.save(
+      userId: 'learner-1',
+      lessonId: 'lesson-1',
+      requestId: '00000000-0000-4000-8000-000000000001',
+      answers: {'exercise-1': 'a', 'exercise-2': 'false'},
+    );
+
+    final restored = await PendingLearningAttemptStore.load(
+      userId: 'learner-1',
+      lessonId: 'lesson-1',
+    );
+    expect(restored, isNotNull);
+    expect(restored!.requestId, '00000000-0000-4000-8000-000000000001');
+    expect(restored.answers, {'exercise-1': 'a', 'exercise-2': 'false'});
+
+    final otherLearner = await PendingLearningAttemptStore.load(
+      userId: 'learner-2',
+      lessonId: 'lesson-1',
+    );
+    expect(otherLearner, isNull);
+
+    await PendingLearningAttemptStore.clear(
+      userId: 'learner-1',
+      lessonId: 'lesson-1',
+    );
+    expect(
+      await PendingLearningAttemptStore.load(
+        userId: 'learner-1',
+        lessonId: 'lesson-1',
+      ),
+      isNull,
+    );
   });
 
 }
