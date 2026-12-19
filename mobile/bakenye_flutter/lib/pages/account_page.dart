@@ -211,7 +211,7 @@ class _BackendNotice extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: const Color(0xFFF1E2C4)),
     ),
-    child: const Text(
+    child: Text(
       message,
       style: TextStyle(color: Color(0xFF604B2B), height: 1.5),
     ),
