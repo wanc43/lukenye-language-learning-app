@@ -16,6 +16,8 @@ The learning migrations now have an isolated PostgreSQL 17 integration test job 
 - Active administrators are editors; suspended administrators and pending historians are not.
 - Learners can read published exercises but cannot read private answer keys.
 - Learners can submit attempts; scoring is server-side and first-pass XP is awarded only once.
+- Mobile request IDs make retries idempotent; replaying the same request returns the original attempt without inserting a duplicate, and reusing an ID with a different payload is rejected.
+- Learning streaks are derived from server-recorded attempts and tested against the Uganda calendar.
 - Ordinary members cannot edit published curriculum.
 - Creating or editing an exercise in a published lesson returns the lesson to draft.
 - A course report suppresses metrics for one learner and reveals aggregate metrics at five learners.
