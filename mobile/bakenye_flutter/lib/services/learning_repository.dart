@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MobileLearningCourse {
@@ -201,6 +203,17 @@ class LearningRepository {
 
   /// Every published exercise must have an answer before the attempt is sent.
   /// The server remains authoritative for scoring and completion.
+  static String createRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
+
   static bool hasCompleteAnswers(
     List<MobileLearningExercise> exercises,
     Map<String, dynamic> answers,
@@ -273,13 +286,15 @@ class LearningRepository {
   Future<MobileLearningAttemptResult> submitAttempt({
     required String lessonId,
     required Map<String, dynamic> answersByExerciseId,
+    required String requestId,
   }) async {
     if (_client.auth.currentUser == null) {
       throw StateError('Sign in is required before submitting an attempt.');
     }
-    final result = await _client.rpc('submit_learning_attempt', params: {
+    final result = await _client.rpc('submit_learning_attempt_idempotent', params: {
       'p_lesson_id': lessonId,
       'p_answers': answersByExerciseId,
+      'p_request_id': requestId,
     });
     return MobileLearningAttemptResult.fromMap(
       Map<String, dynamic>.from(result as Map),
