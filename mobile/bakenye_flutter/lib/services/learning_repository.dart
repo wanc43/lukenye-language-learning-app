@@ -175,6 +175,18 @@ class LearningRepository {
 
   final SupabaseClient _client;
 
+  /// Every published exercise must have an answer before the attempt is sent.
+  /// The server remains authoritative for scoring and completion.
+  static bool hasCompleteAnswers(
+    List<MobileLearningExercise> exercises,
+    Map<String, dynamic> answers,
+  ) =>
+      exercises.isNotEmpty &&
+      exercises.every((exercise) {
+        final answer = answers[exercise.id];
+        return answer != null && answer.toString().trim().isNotEmpty;
+      });
+
   Future<List<MobileLearningCourse>> getPublishedCourses() async {
     final rows = await _client
         .from('learning_courses')
