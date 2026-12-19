@@ -176,4 +176,17 @@ void main() {
     expect(streak.lastActiveDate, DateTime(2026, 12, 19));
   });
 
+
+  test('attempt request IDs are unique RFC 4122 version 4 UUIDs', () {
+    final first = LearningRepository.createRequestId();
+    final second = LearningRepository.createRequestId();
+    final uuidPattern = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+
+    expect(uuidPattern.hasMatch(first), isTrue);
+    expect(uuidPattern.hasMatch(second), isTrue);
+    expect(first, isNot(second));
+  });
+
 }
