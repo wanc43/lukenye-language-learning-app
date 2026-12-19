@@ -143,6 +143,30 @@ class MobileLearningProgress {
       );
 }
 
+class MobileLearningStreak {
+  const MobileLearningStreak({
+    required this.currentStreak,
+    required this.longestStreak,
+    required this.activeToday,
+    required this.lastActiveDate,
+  });
+
+  final int currentStreak;
+  final int longestStreak;
+  final bool activeToday;
+  final DateTime? lastActiveDate;
+
+  factory MobileLearningStreak.fromMap(Map<String, dynamic> map) =>
+      MobileLearningStreak(
+        currentStreak: (map['current_streak'] as num).toInt(),
+        longestStreak: (map['longest_streak'] as num).toInt(),
+        activeToday: map['active_today'] as bool,
+        lastActiveDate: map['last_active_date'] == null
+            ? null
+            : DateTime.parse(map['last_active_date'] as String),
+      );
+}
+
 class MobileLearningAttemptResult {
   const MobileLearningAttemptResult({
     required this.score,
@@ -234,6 +258,16 @@ class LearningRepository {
     return rows
         .map((row) => MobileLearningProgress.fromMap(row))
         .toList(growable: false);
+  }
+
+  Future<MobileLearningStreak> getMyStreak() async {
+    if (_client.auth.currentUser == null) {
+      throw StateError('Sign in is required to read your learning streak.');
+    }
+    final result = await _client.rpc('get_my_learning_streak');
+    return MobileLearningStreak.fromMap(
+      Map<String, dynamic>.from(result as Map),
+    );
   }
 
   Future<MobileLearningAttemptResult> submitAttempt({
