@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/learning_repository.dart';
+import '../services/pending_learning_attempt_store.dart';
 import 'learning_dashboard_page.dart';
 
 class PublishedLearningPage extends StatefulWidget {
@@ -228,6 +229,7 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
   final Map<String, String> _answers = {};
   bool _submitting = false;
   String? _pendingRequestId;
+  bool _restoringPendingAttempt = true;
   MobileLearningAttemptResult? _result;
   String? _message;
 
@@ -235,6 +237,38 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
   void initState() {
     super.initState();
     _exercises = widget.repository.getPublishedExercises(widget.lesson.id);
+    _restorePendingAttempt();
+  }
+
+  Future<void> _restorePendingAttempt() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      if (mounted) setState(() => _restoringPendingAttempt = false);
+      return;
+    }
+    try {
+      final pending = await PendingLearningAttemptStore.load(
+        userId: userId,
+        lessonId: widget.lesson.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (pending != null) {
+          _pendingRequestId = pending.requestId;
+          _answers.addAll(pending.answers);
+          _message =
+              'An earlier submission was not confirmed. Retry safely using the saved answers.';
+        }
+        _restoringPendingAttempt = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _message = 'A saved submission could not be restored from this device.';
+          _restoringPendingAttempt = false;
+        });
+      }
+    }
   }
 
   Future<void> _submit(List<MobileLearningExercise> exercises) async {
@@ -252,17 +286,32 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
       _message = null;
     });
     try {
+      final userId = Supabase.instance.client.auth.currentUser!.id;
       _pendingRequestId ??= LearningRepository.createRequestId();
+      await PendingLearningAttemptStore.save(
+        userId: userId,
+        lessonId: widget.lesson.id,
+        requestId: _pendingRequestId!,
+        answers: Map<String, String>.from(_answers),
+      );
       final result = await widget.repository.submitAttempt(
         lessonId: widget.lesson.id,
         answersByExerciseId: Map<String, dynamic>.from(_answers),
         requestId: _pendingRequestId!,
       );
       if (mounted) {
-        setState(() {
-          _result = result;
-          _pendingRequestId = null;
-        });
+        setState(() => _result = result);
+      }
+      // If local cleanup fails, a later retry safely receives the cached
+      // server result because the request ID and payload remain unchanged.
+      try {
+        await PendingLearningAttemptStore.clear(
+          userId: userId,
+          lessonId: widget.lesson.id,
+        );
+        if (mounted) setState(() => _pendingRequestId = null);
+      } catch (_) {
+        // Keep the saved idempotency key; replaying it cannot double-count.
       }
     } catch (_) {
       if (mounted) {
@@ -272,6 +321,41 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _discardPendingAttempt() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard saved attempt?'),
+        content: const Text(
+          'If the server already received it, starting again may create another attempt. The server still awards lesson XP only once.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard != true) return;
+    await PendingLearningAttemptStore.clear(
+      userId: userId,
+      lessonId: widget.lesson.id,
+    );
+    if (!mounted) return;
+    setState(() {
+      _pendingRequestId = null;
+      _answers.clear();
+      _message = null;
+    });
   }
 
   Widget _contentBlock(Map<String, dynamic> block) {
@@ -349,6 +433,12 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
                   for (final block in widget.lesson.content) _contentBlock(block),
                 if (exercises.isNotEmpty) ...[
                   const SizedBox(height: 20),
+                  if (_restoringPendingAttempt)
+                    const LinearProgressIndicator(),
+                  if (_pendingRequestId != null && _result == null)
+                    const _InfoMessage(
+                      text: 'An unconfirmed attempt is saved on this device. Retrying uses the same request ID, so a completed server submission will not be counted twice.',
+                    ),
                   const Text('Practice',
                       style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold,
                           color: Color(0xFF142B45))),
@@ -382,11 +472,19 @@ class _PublishedLessonPageState extends State<PublishedLessonPage> {
                       ),
                     ),
                   FilledButton(
-                    onPressed: _submitting || _result != null || hasUnsupported
+                    onPressed: _submitting ||
+                            _restoringPendingAttempt ||
+                            _result != null ||
+                            hasUnsupported
                         ? null
                         : () => _submit(exercises),
                     child: Text(_submitting ? 'Submitting…' : 'Submit answers'),
                   ),
+                  if (_pendingRequestId != null && _result == null)
+                    TextButton(
+                      onPressed: _submitting ? null : _discardPendingAttempt,
+                      child: const Text('Discard saved attempt'),
+                    ),
                 ] else
                   const _InfoMessage(
                     text: 'No exercises have been published for this lesson yet.',
