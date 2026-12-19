@@ -173,6 +173,13 @@ begin
   if v_count <> 1 then
     raise exception 'FAIL: learner cannot read their own progress';
   end if;
+
+  v_result := public.get_my_learning_streak();
+  if (v_result->>'current_streak')::integer <> 1
+     or (v_result->>'longest_streak')::integer <> 1
+     or (v_result->>'active_today')::boolean is not true then
+    raise exception 'FAIL: server learning streak did not include today activity: %', v_result;
+  end if;
 end;
 $$;
 
