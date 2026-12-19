@@ -181,7 +181,7 @@ jobs:
         run: |
           cp package-lock.json "$RUNNER_TEMP/package-lock.json"
           git fetch origin "$PR_HEAD_REF"
-          git checkout --detach FETCH_HEAD
+          git reset --hard FETCH_HEAD
           cp "$RUNNER_TEMP/package-lock.json" package-lock.json
           git add package-lock.json
           if git diff --cached --quiet; then
