@@ -55,14 +55,21 @@ class _LearningDashboardPageState extends State<LearningDashboardPage> {
                   return _DashboardError(onRetry: _retry);
                 }
                 final data = snapshot.data!;
-                final totalLessons = data.lessonsByCourse.values
-                    .fold<int>(0, (total, lessons) => total + lessons.length);
-                final completed = data.progressByLesson.values
+                final publishedLessonIds = data.lessonsByCourse.values
+                    .expand((lessons) => lessons)
+                    .map((lesson) => lesson.id)
+                    .toSet();
+                // Exclude archived/unpublished lesson records from learner totals.
+                final publishedProgress = data.progressByLesson.values
+                    .where((item) => publishedLessonIds.contains(item.lessonId))
+                    .toList(growable: false);
+                final totalLessons = publishedLessonIds.length;
+                final completed = publishedProgress
                     .where((item) => item.completedAt != null)
                     .length;
-                final xp = data.progressByLesson.values.fold<int>(
+                final xp = publishedProgress.fold<int>(
                     0, (total, item) => total + item.xpEarned);
-                final attempts = data.progressByLesson.values.fold<int>(
+                final attempts = publishedProgress.fold<int>(
                     0, (total, item) => total + item.attemptsCount);
                 final percent = totalLessons == 0
                     ? 0
