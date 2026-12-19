@@ -45,10 +45,12 @@ Correct answers are stored separately in `learning_answer_keys`. There is delibe
 ## Scoring and progress
 
 - Learners submit a JSON object keyed by exercise UUID.
-- `submit_learning_attempt(lesson_id, answers)` evaluates answers server-side.
+- `submit_learning_attempt(lesson_id, answers)` evaluates answers server-side for existing web clients.
+- `submit_learning_attempt_idempotent(lesson_id, answers, request_id)` is the mobile retry-safe endpoint. Reusing the same authenticated user's request ID and identical payload returns the original result; reusing it with a different lesson or payload is rejected.
 - Passing threshold is 70%.
 - A lesson's XP reward is awarded only once, on the first passing attempt.
 - Best score and attempt count are retained per learner and lesson.
+- `get_my_learning_streak()` derives current and longest streaks from server-recorded attempt timestamps using the `Africa/Kampala` calendar. The client does not calculate or award streaks.
 - Learners can read only their own progress and attempt history.
 - Direct client writes to progress and attempts are not granted; the RPC owns these writes.
 
@@ -85,8 +87,8 @@ Not yet implemented or verified:
 - Exercise content and its private answer key are now created or updated through one editor-only RPC transaction. Adding or editing an exercise in a published lesson returns the lesson to draft within that same transaction.
 - A consolidated learner progress/reporting dashboard for administrators. Course-level reports are returned through a private-schema aggregate RPC; learner identifiers and individual attempts are never included, and all metrics are suppressed until a course has at least five participating learners.
 - Formal cultural-review workflow and audit trail for lesson revisions.
-- Offline lesson caching and conflict-safe sync.
-- Placement assessment, streaks, leaderboards, badges, and social learning.
+- Durable offline attempt queuing and conflict-safe sync across app restarts.
+- Placement assessment, leaderboards, badges, and social learning.
 - Verified seed curriculum.
 - Disposable-database migration replay, RLS/RPC integration tests, lint/build, and mobile/desktop browser QA.
 
