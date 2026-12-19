@@ -95,6 +95,10 @@ do $$
 declare
   v_count integer;
   v_result jsonb;
+  v_first jsonb;
+  v_retry jsonb;
+  v_attempts_before integer;
+  v_attempts_after integer;
 begin
   select count(*) into v_count from public.learning_answer_keys;
   if v_count <> 0 then
@@ -122,6 +126,46 @@ begin
   if v_result->>'xp_awarded' <> '0' then
     raise exception 'FAIL: XP was awarded more than once: %', v_result;
   end if;
+
+  -- Repeating the same mobile request must return the original result and
+  -- must not create a second attempt.
+  v_first := public.submit_learning_attempt_idempotent(
+    '20000000-0000-0000-0000-000000000001',
+    jsonb_build_object('30000000-0000-0000-0000-000000000001', 'a'),
+    '40000000-0000-0000-0000-000000000001'
+  );
+  select count(*) into v_attempts_before
+  from public.learning_attempts
+  where user_id = auth.uid()
+    and lesson_id = '20000000-0000-0000-0000-000000000001';
+
+  v_retry := public.submit_learning_attempt_idempotent(
+    '20000000-0000-0000-0000-000000000001',
+    jsonb_build_object('30000000-0000-0000-0000-000000000001', 'a'),
+    '40000000-0000-0000-0000-000000000001'
+  );
+  if v_first->>'attempt_id' <> v_retry->>'attempt_id' then
+    raise exception 'FAIL: retry did not return the original attempt result';
+  end if;
+
+  select count(*) into v_attempts_after
+  from public.learning_attempts
+  where user_id = auth.uid()
+    and lesson_id = '20000000-0000-0000-0000-000000000001';
+  if v_attempts_after <> v_attempts_before then
+    raise exception 'FAIL: idempotent retry inserted a duplicate attempt';
+  end if;
+
+  begin
+    perform public.submit_learning_attempt_idempotent(
+      '20000000-0000-0000-0000-000000000001',
+      jsonb_build_object('30000000-0000-0000-0000-000000000001', 'b'),
+      '40000000-0000-0000-0000-000000000001'
+    );
+    raise exception 'FAIL: request ID reuse with a different payload was accepted';
+  exception
+    when invalid_parameter_value then null;
+  end;
 
   select count(*) into v_count
   from public.learning_progress
